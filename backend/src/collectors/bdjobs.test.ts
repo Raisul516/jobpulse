@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bdjobs, parseNgState, readDetail, readList } from "./bdjobs";
+import { bdjobs, listItemToJob, parseListSalary, parseNgState, readDetail, readList } from "./bdjobs";
 import { detectPlatform } from ".";
 
 // Angular embeds data with " written as &q; — build pages the same way
@@ -66,6 +66,61 @@ describe("bdjobs page reading", () => {
       { id: 2, name: "Bank/Non-Bank Fin. Institution" },
       { id: 8, name: "IT/Telecommunication" },
     ]);
+  });
+
+  it("reads the Dec 2026 layout (jobSearchCache) including featured jobs, without duplicates", () => {
+    const newPage = page({
+      jobSearchCache: {
+        '{"pg":"1","rpp":"50"}': {
+          data: [{ Jobid: "2001", jobTitle: "React Developer", companyName: "Sample IT Ltd", Cat_id: 8 }],
+          premiumData: [
+            { Jobid: "2002", jobTitle: "Branch Manager", companyName: "Sample Bank PLC", Cat_id: 2 },
+            { Jobid: "2001", jobTitle: "React Developer", companyName: "Sample IT Ltd", Cat_id: 8 },
+          ],
+        },
+      },
+      categories: [{ value: 8, label: "IT/Telecommunication", mainObj: { CategoryType: 1 } }],
+    });
+    const { items, categories } = readList(newPage);
+    expect(items.map((i) => i.Jobid)).toEqual(["2001", "2002"]);
+    expect(categories).toEqual([{ id: 8, name: "IT/Telecommunication" }]);
+  });
+
+  it("builds a job from the list summary", () => {
+    const job = listItemToJob({
+      Jobid: "3001",
+      jobTitle: " Senior Architect ",
+      companyName: "Sample Design Ltd",
+      Cat_id: 6,
+      deadlineDB: "2026-12-20T00:00:00Z",
+      publishDate: "2026-12-11T04:36:00Z",
+      location: "Dhaka",
+      eduRec: "Bachelor of Architecture (B.Arch)\n",
+      experience: "6 to 12 years",
+      jobContext: "<p>As per policy</p>",
+      JobType: "FullTime",
+      Salary: "Tk. 50000 - 75000 (Monthly)",
+      WorkPlace: "Office",
+    });
+    expect(job).toMatchObject({
+      externalId: "3001",
+      url: "https://bdjobs.com/h/details/3001",
+      title: "Senior Architect",
+      deadline: "2026-12-20",
+      salaryMin: 50000,
+      salaryMax: 75000,
+      jobTypeText: "FullTime",
+      remote: false,
+    });
+    expect(job.descriptionText).toContain("Experience\n6 to 12 years");
+    expect(job.descriptionText).toContain("Bachelor of Architecture");
+    expect(job.descriptionText).not.toContain("As per policy");
+  });
+
+  it("reads list salaries only when they're monthly numbers", () => {
+    expect(parseListSalary("Tk. 25,000 - 30,000 (Monthly)")).toEqual({ min: 25000, max: 30000 });
+    expect(parseListSalary("--")).toEqual({});
+    expect(parseListSalary("Negotiable")).toEqual({});
   });
 
   it("says clearly when bdjobs changed its layout", () => {

@@ -1,21 +1,21 @@
-// bdjobs.com — reads the PUBLIC job pages, the same pages a browser loads.
+// bdjobs.com — reads the PUBLIC job list page, the same page a browser loads.
 //
 // How bdjobs works: it's an Angular app. When the server renders a page it embeds the data it used
-// in a <script id="ng-state"> JSON block. So we read that block from:
-//   https://bdjobs.com/h/jobs           -> the 50 newest jobs (only the first page is embedded)
-//   https://bdjobs.com/h/details/{id}   -> one job's full details (education, age, salary...)
-// We don't call their internal API directly.
+// in a <script id="ng-state"> JSON block. We read that block from:
+//   https://bdjobs.com/h/jobs   -> the 50 newest jobs + 10 featured ones, each with a summary
+//                                  (deadline, location, experience, education, salary, job type, short context)
+// Since Dec 2026 the detail pages (/h/details/{id}) no longer embed the job, so jobs are built from the
+// list summary alone. We don't call their internal API directly.
 //
-// Being polite (checked 2026-11-18: robots.txt allows these pages; Terms call it "a public site with free access"):
-//   - 1 request for the list per run, list cached 10 minutes (shared by all bdjobs sources)
-//   - detail pages only for NEW jobs in your chosen categories, max 25 per run, 1.5 s apart
+// Being polite (checked 2026-11-18 and 2026-12-11: robots.txt allows these pages; Terms call it
+// "a public site with free access"):
+//   - 1 request per run (hourly), cached 10 minutes (shared by all bdjobs sources)
 //   - links always point back to bdjobs; JobPulse is for your personal use
-import { CollectorError, htmlToPlainText, pause } from "./http";
+import { CollectorError, htmlToPlainText } from "./http";
 import { CollectedJob, Collector, SeenJob } from "./types";
 
 const BASE = "https://bdjobs.com";
 const USER_AGENT = "Mozilla/5.0 (compatible; JobPulse/0.1; personal job tracker; reads public job pages a few times a day)";
-const MAX_DETAILS_PER_RUN = 25;
 const LIST_CACHE_MS = 10 * 60 * 1000;
 
 // ---------- reading the embedded data ----------
@@ -59,7 +59,22 @@ async function getPage(url: string): Promise<string> {
 
 // ---------- list page ----------
 
-export type BdjobsListItem = { Jobid: string; jobTitle: string; companyName: string; Cat_id: number; deadlineDB?: string };
+export type BdjobsListItem = {
+  Jobid: string;
+  jobTitle: string;
+  companyName: string;
+  Cat_id: number;
+  deadlineDB?: string;
+  publishDate?: string;
+  location?: string;
+  eduRec?: string;
+  experience?: string;
+  jobContext?: string;
+  jobDescription?: string;
+  JobType?: string;
+  Salary?: string;
+  WorkPlace?: string;
+};
 export type BdjobsCategory = { id: number; name: string };
 
 let listCache: { at: number; items: BdjobsListItem[]; categories: BdjobsCategory[] } | null = null;
@@ -67,7 +82,12 @@ let listCache: { at: number; items: BdjobsListItem[]; categories: BdjobsCategory
 export function readList(html: string): { items: BdjobsListItem[]; categories: BdjobsCategory[] } {
   const state = parseNgState(html);
   if (!state) throw new CollectorError("bdjobs.com changed its page layout (no embedded data found). The collector needs an update.");
-  const search = cachedResponse(state, /JobSearch\/GetJobSearch$/) as { data?: BdjobsListItem[] } | undefined;
+  // old layout: the raw API response; since Dec 2026: "jobSearchCache" keyed by the search filters
+  type Search = { data?: BdjobsListItem[]; premiumData?: BdjobsListItem[] };
+  const cache = state.jobSearchCache as Record<string, Search> | undefined;
+  const search =
+    (cachedResponse(state, /JobSearch\/GetJobSearch$/) as Search | undefined) ??
+    (cache ? Object.values(cache).find((v) => Array.isArray(v?.data)) : undefined);
   if (!search?.data) throw new CollectorError("bdjobs.com changed its page layout (no job list found). The collector needs an update.");
 
   const rawCategories = (state.categories as { data?: unknown[] } | unknown[] | undefined) ?? [];
@@ -81,7 +101,56 @@ export function readList(html: string): { items: BdjobsListItem[]; categories: B
     .map((c) => ({ id: Number(c.value), name: c.label.trim() }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  return { items: search.data, categories };
+  // featured ("premium") jobs are listed separately; merge without duplicates
+  const seen = new Set<string>();
+  const items = [...search.data, ...(search.premiumData ?? [])].filter((item) => {
+    const id = String(item.Jobid);
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  return { items, categories };
+}
+
+// "Tk. 50000 - 75000 (Monthly)" -> 50000 / 75000;  "--" or "Negotiable" -> nothing
+export function parseListSalary(text = ""): { min?: number; max?: number } {
+  if (!/monthly/i.test(text)) return {};
+  const numbers = (text.replace(/,/g, "").match(/\d{3,}/g) ?? []).map(Number);
+  return { min: numbers[0], max: numbers[1] ?? numbers[0] };
+}
+
+// A job from the list summary alone (the detail pages no longer embed the job).
+export function listItemToJob(item: BdjobsListItem): CollectedJob {
+  const id = String(item.Jobid);
+  const url = `${BASE}/h/details/${id}`;
+  const experience = item.experience && !/^(na|n\/a|--)$/i.test(item.experience.trim()) ? item.experience.trim() : "";
+  const context = htmlToPlainText(item.jobContext || item.jobDescription || "");
+  const descriptionText = [
+    context && !/^as per (company )?policy\.?$/i.test(context) ? `Job context\n${context}` : "",
+    item.eduRec?.trim() ? `Education\n${item.eduRec.trim()}` : "",
+    experience ? `Experience\n${experience}` : "",
+    item.Salary && item.Salary.trim() !== "--" ? `Salary: ${item.Salary.trim()}` : "",
+    item.WorkPlace ? `Workplace: ${item.WorkPlace}` : "",
+    "Summary from the bdjobs.com job list — open the original post for the full requirements.",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  const salary = parseListSalary(item.Salary);
+  return {
+    externalId: id,
+    url,
+    applyUrl: url,
+    title: item.jobTitle.trim(),
+    company: item.companyName.trim(),
+    locationText: item.location,
+    remote: /home|remote/i.test(`${item.WorkPlace ?? ""} ${item.location ?? ""}`),
+    jobTypeText: item.JobType,
+    descriptionText,
+    postedAt: item.publishDate,
+    deadline: item.deadlineDB ? item.deadlineDB.slice(0, 10) : undefined,
+    salaryMin: salary.min,
+    salaryMax: salary.max,
+  };
 }
 
 export async function bdjobsList() {
@@ -165,7 +234,8 @@ const CATEGORY_HINTS: Record<number, CollectedJob["categoryHint"]> = { 2: "Bank"
 
 export const bdjobs: Collector = {
   label: "bdjobs.com",
-  fullListing: false, // only the newest 50 are visible: never close a job just because it scrolled off
+  fullListing: false, // only the newest ~60 are visible: never close a job just because it scrolled off
+  intervalHours: 1, // 1 cheap request; checking hourly catches far more of the newest jobs
 
   keyFromUrl(url) {
     if (!/(^|\.)bdjobs\.com$/i.test(url.hostname)) return null;
@@ -179,21 +249,10 @@ export const bdjobs: Collector = {
     const wanted = key === "all" ? null : new Set(key.split(",").map(Number));
     const relevant = items.filter((item) => !wanted || wanted.has(Number(item.Cat_id)));
 
-    const result: (CollectedJob | SeenJob)[] = [];
-    let downloaded = 0;
-    for (const item of relevant) {
+    return relevant.map((item): CollectedJob | SeenJob => {
       const id = String(item.Jobid);
-      if (known.has(id)) {
-        result.push({ externalId: id, unchanged: true });
-        continue;
-      }
-      if (downloaded >= MAX_DETAILS_PER_RUN) break; // the rest come next run
-      if (downloaded > 0) await pause(1500);
-      downloaded++;
-
-      const job = readDetail(await getPage(`${BASE}/h/details/${id}`), id);
-      if (job) result.push({ ...job, categoryHint: CATEGORY_HINTS[Number(item.Cat_id)] });
-    }
-    return result;
+      if (known.has(id)) return { externalId: id, unchanged: true };
+      return { ...listItemToJob(item), categoryHint: CATEGORY_HINTS[Number(item.Cat_id)] };
+    });
   },
 };

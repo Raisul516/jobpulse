@@ -28,6 +28,8 @@ export type Collector = {
   // false = the platform only shows the newest postings (e.g. bdjobs' first page), so a posting
   // missing from the list does NOT mean it was taken down. Default true.
   fullListing?: boolean;
+  // Check this platform more often than COLLECT_INTERVAL_HOURS (e.g. a list that only shows the newest jobs).
+  intervalHours?: number;
   // Read the open postings for one key (company / category). `known` = external IDs JobPulse already
   // has, so a collector can skip downloading details for them. Throws if the platform can't be reached.
   fetchJobs(key: string, known: Set<string>): Promise<(CollectedJob | SeenJob)[]>;

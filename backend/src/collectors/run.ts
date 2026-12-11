@@ -318,16 +318,14 @@ const HOURS = Number(process.env.COLLECT_INTERVAL_HOURS) || 3;
 // Run only the sources whose last run is older than HOURS. Because the time comes from the
 // database, a server restart (or a free host waking up from sleep) doesn't trigger extra runs.
 export async function runDueSources(): Promise<void> {
-  const due = await db
-    .select({ id: jobSources.id, name: jobSources.name })
+  const sources = await db
+    .select({ id: jobSources.id, name: jobSources.name, adapter: jobSources.adapter, lastRunAt: jobSources.lastRunAt })
     .from(jobSources)
-    .where(
-      and(
-        eq(jobSources.enabled, true),
-        sql`${jobSources.adapter} <> 'manual'`,
-        sql`(${jobSources.lastRunAt} IS NULL OR ${jobSources.lastRunAt} < now() - make_interval(hours => ${HOURS}))`
-      )
-    );
+    .where(and(eq(jobSources.enabled, true), sql`${jobSources.adapter} <> 'manual'`));
+  const due = sources.filter((s) => {
+    const hours = Math.min(HOURS, COLLECTORS[s.adapter as CollectorName]?.intervalHours ?? HOURS);
+    return !s.lastRunAt || Date.now() - s.lastRunAt.getTime() >= hours * 3600_000 - 60_000; // 1 min slack for the 30-min timer
+  });
   for (const source of due) {
     const result = await runSource(source.id);
     console.log(`[collect] ${source.name}: ${result.message}`);
