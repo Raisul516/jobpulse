@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --dir src",
     "start:prod": "node dist/db/migrate.js && node dist/index.js",
-    "db:migrate:prod": "node dist/db/migrate.js"
+    "db:migrate:prod": "node dist/db/migrate.js",
+    "eval:rag": "tsx src/eval/rag.ts"
   },
   "keywords": [],
   "author": "",

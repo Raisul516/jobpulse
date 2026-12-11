@@ -66,13 +66,29 @@ Limits of the free setup: the first request after a sleep can take ~1 minute; Gi
 
 JobPulse uses RAG (Retrieval-Augmented Generation): the backend **finds** the right facts in your own database (jobs closest in meaning via pgvector, your CV profile, the match and eligibility checks), and only those are given to an LLM, which **writes** the answer. The LLM never sees the rest of the database and may only recommend jobs it was given.
 
-- **Ask JobPulse** (http://localhost:3000/ask): ask in English, Bangla or Banglish, e.g. "Dhakay fresher der jonno kon software job ache?". Recommended jobs are shown under the answer.
+- **Ask JobPulse** (http://localhost:3000/ask): retrieval is hybrid search (meaning + words, see the evaluation below); ask in English, Bangla or Banglish, e.g. "Dhakay fresher der jonno kon software job ache?". Recommended jobs are shown under the answer.
 - **Explain with AI** on every job page: what in your CV matches, what's missing, and a tip for applying (cached, so asking again costs nothing).
 - **Cover letter** on every job page: English or Bangla (government jobs get the আবেদনপত্র format), formal or friendly, plus your own notes. Edit it, then Copy or Download .txt. Your name is not sent to the AI: it signs with `[Your Name]` and the browser fills in the name from My profile.
 - Setup: get a free key at https://aistudio.google.com/apikey, copy `ai-service/.env.example` to `ai-service/.env` and set `LLM_API_KEY`, then restart the AI service. Without a key everything else still works; these two features say they are off.
 - Any OpenAI-compatible provider works (`LLM_BASE_URL`, `LLM_MODEL`), e.g. Groq.
 - Max 20 AI answers per 10 minutes, to stay inside free limits.
 - Privacy: the question, the job texts and your CV profile (skills, education, experience, summary — not your name or date of birth) are sent to the LLM provider. Free tiers may use data to improve their models.
+
+### Measuring retrieval quality (RAG evaluation)
+
+`npm run eval:rag` (in `backend/`, with Docker Postgres and the AI service running) measures how well search finds the right jobs:
+
+- A fixed, labeled test set (`backend/src/eval/dataset.ts`): 40 made-up Bangladeshi job posts and 44 questions in English, Banglish and Bangla, each with the jobs a human would call relevant. 12 of them are **held-out** questions, written after tuning and never used for it, to catch overfitting.
+- It builds a separate `jobpulse_eval` database (your real data is never touched), embeds the jobs like real ones, runs every method and reports Recall@5/8, Precision@3, MRR and nDCG@8 in [backend/src/eval/RESULTS.md](backend/src/eval/RESULTS.md).
+- Methods compared: **vector** (pgvector, meaning), **keyword** (Postgres full-text, weighted title > company/location > description), **hybrid** (both, fused with Reciprocal Rank Fusion), and hybrid with **query expansion** (generic words like "chakri"/"চাকরি" dropped, common Bangla/Banglish job words mapped to English, `backend/src/lib/queryExpansion.ts`).
+
+| Method | nDCG@8 all | nDCG@8 held-out | MRR all |
+|---|---|---|---|
+| vector only (before) | 74.1 | 71.3 | 74.3 |
+| hybrid | 76.9 | 66.8 | 81.3 |
+| **hybrid + expanded keywords (used by Ask JobPulse)** | **91.0** | **92.7** | **94.8** |
+
+Bangla and Banglish questions improved most (nDCG vs vector only: Banglish 51.6 → 91.3, Bangla 54.9 → 86.9). Adding the English words to the embedded text as well did not help overall, so it isn't used.
 
 ## Skill gap (http://localhost:3000/skills)
 

@@ -4,7 +4,8 @@
 // The LLM never sees the whole database, and it may only recommend jobs we sent it.
 import { createHash } from "node:crypto";
 import { askAboutJobs, AiServiceError, CoverLetterOptions, coverLetter, embedTexts, explainMatch, LlmProfile } from "./aiService";
-import { findJobById, findJobsBySimilarity } from "./jobQueries";
+import { findJobById, findJobsByIds, findJobsBySimilarity } from "./jobQueries";
+import { hybridSearch } from "./retrieval";
 import { addMatches } from "./matchForUser";
 import { getProfile, getProfileForMatching } from "./profile";
 import { Job } from "../types/job";
@@ -88,7 +89,8 @@ const BY_QUESTION = 8;
 const BY_PROFILE = 4;
 
 export async function askJobPulse(userId: number, question: string) {
-  // Retrieval: jobs closest in meaning to the question, plus a few closest to your CV
+  // Retrieval: hybrid search for the question (meaning + words, with Bangla/Banglish words expanded to English;
+  // the best method in `npm run eval:rag`), plus a few jobs closest to your CV
   // (so "which jobs suit me?" works even though that sentence says nothing about skills).
   const [[questionVector], matching, profile] = await Promise.all([
     embedTexts([question]),
@@ -96,7 +98,8 @@ export async function askJobPulse(userId: number, question: string) {
     profileForLlm(userId),
   ]);
   const found = new Map<number, Job>();
-  for (const job of await findJobsBySimilarity(questionVector, userId, BY_QUESTION)) found.set(job.id, job);
+  const questionIds = await hybridSearch(question, questionVector, BY_QUESTION, true);
+  for (const job of await findJobsByIds(questionIds, userId)) found.set(job.id, job);
   if (matching?.embedding) {
     for (const job of await findJobsBySimilarity(matching.embedding, userId, BY_PROFILE)) found.set(job.id, job);
   }

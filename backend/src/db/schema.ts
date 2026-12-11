@@ -124,6 +124,11 @@ export const jobs = pgTable(
     index("jobs_deadline_idx").on(t.deadline),
     // Fast "most similar jobs" search by cosine distance
     index("jobs_embedding_idx").using("hnsw", t.embedding.op("vector_cosine_ops")),
+    // Full-text (keyword) search for RAG. Same expression as searchVector in lib/retrieval.ts.
+    index("jobs_search_idx").using(
+      "gin",
+      sql`(setweight(to_tsvector('english', ${t.title}), 'A') || setweight(to_tsvector('english', ${t.company} || ' ' || ${t.location}), 'B') || setweight(to_tsvector('english', coalesce(${t.description}, '')), 'D'))`
+    ),
   ]
 );
 

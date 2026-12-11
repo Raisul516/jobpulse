@@ -1,0 +1,1 @@
+CREATE INDEX "jobs_search_idx" ON "jobs" USING gin ((setweight(to_tsvector('english', "title"), 'A') || setweight(to_tsvector('english', "company" || ' ' || "location"), 'B') || setweight(to_tsvector('english', coalesce("description", '')), 'D')));

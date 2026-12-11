@@ -92,6 +92,13 @@
       "when": 1796970433558,
       "tag": "0012_job_skills",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796971916710,
+      "tag": "0013_job_search_index",
+      "breakpoints": true
     }
   ]
 }

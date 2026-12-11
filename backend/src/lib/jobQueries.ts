@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, ilike, isNull, or, sql, SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, isNull, or, sql, SQL } from "drizzle-orm";
 import { db } from "../db/client";
 import { jobs, savedJobs } from "../db/schema";
 import { Job, JobCategory, JobSort, JobType } from "../types/job";
@@ -109,4 +109,16 @@ export async function findJobsBySimilarity(vector: number[], userId: number, lim
     )
     .orderBy(sql`${jobs.embedding} <=> ${literal}::vector`)
     .limit(limit);
+}
+
+// Jobs by id, in the same order as the ids (e.g. a ranked search result).
+export async function findJobsByIds(ids: number[], userId: number): Promise<Job[]> {
+  if (ids.length === 0) return [];
+  const rows = await db
+    .select(jobWithSavedColumns)
+    .from(jobs)
+    .leftJoin(savedJobs, mySavedRow(userId))
+    .where(inArray(jobs.id, ids));
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return ids.map((id) => byId.get(id)).filter((j): j is Job => !!j);
 }
