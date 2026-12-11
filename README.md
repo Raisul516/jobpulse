@@ -74,6 +74,15 @@ JobPulse uses RAG (Retrieval-Augmented Generation): the backend **finds** the ri
 - Max 20 AI answers per 10 minutes, to stay inside free limits.
 - Privacy: the question, the job texts and your CV profile (skills, education, experience, summary — not your name or date of birth) are sent to the LLM provider. Free tiers may use data to improve their models.
 
+## Skill gap (http://localhost:3000/skills)
+
+Which skills do the jobs that suit you ask for, and which are missing from your CV?
+
+- Your **target jobs** = the 60 open jobs closest in meaning to your CV (all open jobs if you have no CV yet).
+- The AI service reads each job's skills with the same skill list used for CVs (`POST /extract-skills`), in the background together with the embeddings. Words that are also normal English ("Express Systems Ltd", "go") only count when written in a skill list ("Node.js, Express, MongoDB").
+- Skills are counted per job and split into **Missing from your CV** and **You have these**; soft skills and languages are shown separately.
+- **Make a learning plan**: the LLM gets only the top gaps with their numbers and your CV profile, and writes the 3 skills to learn first, a 4-week plan and a project idea.
+
 ## End-to-end tests (real browser)
 
 `e2e/` uses Playwright: it creates a **separate** database `jobpulse_e2e` (your real data is never touched), starts a test backend on port 4100 and a production build of the website on 3100, then Chromium creates an account, filters and saves jobs, checks the AI pages fail politely without an AI service, and logs out and in.
@@ -112,6 +121,8 @@ The same tests run on GitHub CI (job "End-to-end").
 - `POST /api/ai/ask` `{ question }` → `{ answer, model, recommended, jobs }`
 - `POST /api/ai/explain/:jobId` → `{ text, model, cached }`
 - `POST /api/ai/cover-letter/:jobId` `{ language: "en"|"bn", tone: "formal"|"friendly", notes }` → `{ text, model, namePlaceholder }`
+- `GET /api/skills/gap` → `{ jobsAnalyzed, basedOnCv, mySkills, gaps, strengths, softSkills }`
+- `POST /api/skills/plan` → `{ text, model, cached }` (AI learning plan for the top gaps)
 
 ### CV profile (web page: http://localhost:3000/profile)
 

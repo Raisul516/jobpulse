@@ -235,3 +235,30 @@ def cover_letter(job: dict, profile: dict | None, language: str = "en", tone: st
     )
     text, model = chat(system, user, max_tokens=1100)
     return {"text": text.strip(), "model": model, "namePlaceholder": NAME_PLACEHOLDER}
+
+
+def learning_plan(gaps: list[dict], profile: dict | None, jobs_analyzed: int) -> dict:
+    """A short study plan for the skills most asked for in the user's target jobs that the CV lacks."""
+    system = (
+        "You are JobPulse, a practical career coach for a job seeker in Bangladesh. "
+        "The <gaps> list is computed by JobPulse from real job posts: trust its numbers and do not invent others. "
+        "Never invent the user's skills or experience. Prefer free learning resources "
+        "(official docs, freeCodeCamp, YouTube, Coursera audit). Answer in English, plain and short."
+    )
+    lines = [
+        f"- {g.get('skill')}: asked in {g.get('jobs')} of {jobs_analyzed} jobs ({g.get('percent')}%)"
+        for g in gaps[:15]
+    ]
+    user = (
+        _profile_block(profile)
+        + "\n<gaps>\n"
+        + "\n".join(lines)
+        + "\n</gaps>\n\n"
+        "Write:\n"
+        "Priority: the 3 skills to learn first, one line each with why (use the numbers and what the user already knows).\n"
+        "Plan: a 4-week plan, one line per week ('Week 1: ...'), realistic for someone studying 1-2 hours a day.\n"
+        "Project: one small portfolio project idea that uses the top skills together.\n"
+        "Skip any skill that is clearly unrelated to the user's field. Plain text only: no markdown, no ** or #."
+    )
+    text, model = chat(system, user, max_tokens=900)
+    return {"text": text.replace("**", "").strip(), "model": model}

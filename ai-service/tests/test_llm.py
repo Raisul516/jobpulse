@@ -107,3 +107,17 @@ def test_cover_letter_rejects_bad_options(monkeypatch):
     monkeypatch.setenv("LLM_API_KEY", "k")
     assert client.post("/cover-letter", json={"job": {}, "language": "fr"}).status_code == 422
     assert client.post("/cover-letter", json={"job": {}, "notes": "x" * 801}).status_code == 422
+
+
+def test_learning_plan_prompt(monkeypatch):
+    monkeypatch.setenv("LLM_API_KEY", "k")
+    seen = {}
+    monkeypatch.setattr(httpx, "post", fake_post(content="Priority: Docker", seen=seen))
+    r = client.post(
+        "/learning-plan",
+        json={"gaps": [{"skill": "Docker", "jobs": 12, "percent": 40}], "profile": {"skills": ["React"]}, "jobsAnalyzed": 30},
+    )
+    assert r.status_code == 200 and r.json()["text"] == "Priority: Docker"
+    prompt = seen["body"]["messages"][1]["content"]
+    assert "Docker: asked in 12 of 30 jobs (40%)" in prompt and "React" in prompt
+    assert client.post("/learning-plan", json={"gaps": [], "jobsAnalyzed": 3}).status_code == 422

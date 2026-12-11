@@ -8,6 +8,8 @@ Only the Node backend calls this (never the browser directly), and it only liste
   POST /explain-match {job, profile, match} -> {text}           (needs LLM_API_KEY)
   POST /ask           {question, jobs, profile} -> {answer, jobIds} (needs LLM_API_KEY)
   POST /cover-letter  {job, profile, language, tone, notes} -> {text} (needs LLM_API_KEY)
+  POST /extract-skills {"texts": [...]} -> known skills found in each text
+  POST /learning-plan {gaps, profile, jobsAnalyzed} -> {text}       (needs LLM_API_KEY)
 """
 
 import hmac
@@ -24,6 +26,7 @@ load_env()  # ai-service/.env (LLM_API_KEY etc.), before anything reads the sett
 from .cv_parser import parse_cv  # noqa: E402
 from .cv_text import CvReadError, extract_text  # noqa: E402
 from .embeddings import DIMENSIONS, MODEL_NAME, embed  # noqa: E402
+from .cv_parser import find_skills  # noqa: E402
 from . import llm  # noqa: E402
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
@@ -118,5 +121,29 @@ class CoverLetterRequest(BaseModel):
 def cover_letter_endpoint(body: CoverLetterRequest):
     try:
         return llm.cover_letter(body.job, body.profile, body.language, body.tone, body.notes)
+    except llm.LlmError as err:
+        raise HTTPException(status_code=err.status, detail=str(err)) from err
+
+
+class SkillsRequest(BaseModel):
+    texts: list[str] = Field(min_length=1, max_length=64)
+
+
+@app.post("/extract-skills")
+def extract_skills_endpoint(body: SkillsRequest):
+    """Known skills found in each job text (the same list used for CVs, so names line up)."""
+    return {"skills": [find_skills(text[:20000], strict=True) for text in body.texts]}
+
+
+class LearningPlanRequest(BaseModel):
+    gaps: list[dict] = Field(min_length=1, max_length=15)
+    profile: dict | None = None
+    jobsAnalyzed: int = Field(ge=1)
+
+
+@app.post("/learning-plan")
+def learning_plan_endpoint(body: LearningPlanRequest):
+    try:
+        return llm.learning_plan(body.gaps, body.profile, body.jobsAnalyzed)
     except llm.LlmError as err:
         raise HTTPException(status_code=err.status, detail=str(err)) from err

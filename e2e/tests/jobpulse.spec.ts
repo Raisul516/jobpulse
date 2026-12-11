@@ -84,6 +84,13 @@ test("Ask AI shows a clear message when the AI is off", async () => {
   await expect(page.getByText("The AI service is not running")).toBeVisible();
 });
 
+test("Skill gap page explains when there's no skill data yet", async () => {
+  await page.goto("/skills");
+  await expect(page.getByRole("heading", { name: "Skill gap" })).toBeVisible();
+  // the AI service is off in these tests, so no job has skills yet
+  await expect(page.getByText("No jobs have skill data yet")).toBeVisible();
+});
+
 test("log out, wrong password, log back in", async () => {
   await page.goto("/");
   await page.getByRole("button", { name: "Log out" }).click();

@@ -15,7 +15,7 @@ const WINDOW_MS = 10 * 60 * 1000;
 const MAX_CALLS = 20;
 let calls: number[] = [];
 
-function takeLlmCall(): void {
+export function takeLlmCall(): void {
   const now = Date.now();
   calls = calls.filter((t) => now - t < WINDOW_MS);
   if (calls.length >= MAX_CALLS) {

@@ -3,7 +3,7 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "../db/client";
 import { jobs } from "../db/schema";
-import { aiServiceIsUp, embedTexts } from "./aiService";
+import { aiServiceIsUp, embedTexts, extractSkills } from "./aiService";
 
 const BATCH = 32;
 
@@ -27,12 +27,17 @@ export async function embedMissingJobs(): Promise<number> {
         .limit(BATCH);
       if (batch.length === 0) break;
 
-      const vectors = await embedTexts(batch.map(jobText));
+      // meaning (for CV matching) and skills (for the skill gap), from the same text
+      const [vectors, found] = await Promise.all([
+        embedTexts(batch.map(jobText)),
+        extractSkills(batch.map((j) => `${j.title}\n${j.description ?? ""}`)),
+      ]);
       for (let i = 0; i < batch.length; i++) {
-        await db.update(jobs).set({ embedding: vectors[i] }).where(eq(jobs.id, batch[i].id));
+        await db.update(jobs).set({ embedding: vectors[i], skills: found.skills[i] }).where(eq(jobs.id, batch[i].id));
       }
       done += batch.length;
     }
+    await fillMissingSkills(); // jobs embedded before skills were collected
   } catch (err) {
     console.error("[embeddings] failed:", err instanceof Error ? err.message : err);
   } finally {
@@ -46,9 +51,24 @@ export async function embedMissingJobs(): Promise<number> {
   return done;
 }
 
-// When a job's text changes, its old embedding is wrong: clear it so it's recomputed.
+async function fillMissingSkills(): Promise<void> {
+  while (true) {
+    const batch = await db
+      .select({ id: jobs.id, title: jobs.title, description: jobs.description })
+      .from(jobs)
+      .where(and(eq(jobs.status, "open"), isNull(jobs.skills)))
+      .limit(64);
+    if (batch.length === 0) return;
+    const found = await extractSkills(batch.map((j) => `${j.title}\n${j.description ?? ""}`));
+    for (let i = 0; i < batch.length; i++) {
+      await db.update(jobs).set({ skills: found.skills[i] }).where(eq(jobs.id, batch[i].id));
+    }
+  }
+}
+
+// When a job's text changes, its old embedding and skills are wrong: clear them so they're recomputed.
 export async function clearJobEmbeddings(jobIds: number[]): Promise<void> {
-  if (jobIds.length) await db.update(jobs).set({ embedding: null }).where(inArray(jobs.id, jobIds));
+  if (jobIds.length) await db.update(jobs).set({ embedding: null, skills: null }).where(inArray(jobs.id, jobIds));
 }
 
 // Cosine similarity (-1..1) between a profile embedding and each job that has one.

@@ -112,6 +112,8 @@ export const jobs = pgTable(
     isDemo: boolean("is_demo").notNull().default(false), // demo data is never mixed up with real jobs
     // Meaning of the job as 384 numbers (from ai-service), compared with your CV. Null until computed.
     embedding: vector("embedding", { dimensions: EMBEDDING_DIMENSIONS }),
+    // Known skills the job text asks for (same skill list as CVs), for the skill gap. Null until computed.
+    skills: text("skills").array(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

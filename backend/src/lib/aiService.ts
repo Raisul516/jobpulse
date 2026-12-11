@@ -100,3 +100,16 @@ export function coverLetter(
 ): Promise<{ text: string; model: string; namePlaceholder: string }> {
   return call("/cover-letter", jsonPost({ job, profile, ...options }), 90_000);
 }
+
+// Known skills in each text (up to 64 texts per call).
+export function extractSkills(texts: string[]): Promise<{ skills: string[][] }> {
+  return call("/extract-skills", jsonPost({ texts }), 60_000);
+}
+
+export function learningPlan(
+  gaps: { skill: string; jobs: number; percent: number }[],
+  profile: LlmProfile,
+  jobsAnalyzed: number
+): Promise<{ text: string; model: string }> {
+  return call("/learning-plan", jsonPost({ gaps, profile, jobsAnalyzed }), 90_000);
+}

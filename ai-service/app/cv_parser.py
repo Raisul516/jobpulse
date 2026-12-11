@@ -193,13 +193,28 @@ def _unique(items: list[str]) -> list[str]:
     return result
 
 
-def find_skills(text: str) -> list[str]:
+# Skill names that are also normal English words ("Express Systems Ltd", "go to the office").
+AMBIGUOUS = {"Go", "Express", "Swift", "Ruby", "Rust"}
+
+
+def _in_list(text: str, name: str) -> bool:
+    """Written exactly like this as an item of a list: "Node.js, Express, MongoDB" or "(Go/Rust)"."""
+    n = re.escape(name)
+    return re.search(rf"([,;|/(]\s*{n}(?![\w+#])|(?<![\w+#.]){n}\s*[,;|/)])", text) is not None
+
+
+def find_skills(text: str, strict: bool = False) -> list[str]:
+    """strict=True for job posts: ambiguous words only count inside a skill list (CVs are trusted more)."""
     lower = text.lower()
     found = []
     for name, aliases in SKILLS.items():
         # One-letter names ("C", "R") are only trusted when written exactly like that in a list: "C, C++, Python"
         if len(name) == 1:
             if re.search(rf"(^|[\s,;|(]){re.escape(name)}([\s,;|)]|$)(?!\+)", text):
+                found.append(name)
+            continue
+        if strict and name in AMBIGUOUS:
+            if any(_contains(lower, a) for a in aliases) or _in_list(text, name):
                 found.append(name)
             continue
         if any(_contains(lower, spelling) for spelling in [name, *aliases]):
