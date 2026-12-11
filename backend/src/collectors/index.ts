@@ -1,14 +1,20 @@
 // All supported platforms, and "which platform is this careers link from?"
+import { ashby } from "./ashby";
 import { bdjobs } from "./bdjobs";
 import { greenhouse } from "./greenhouse";
 import { lever } from "./lever";
+import { recruitee } from "./recruitee";
 import { smartRecruiters } from "./smartrecruiters";
 import { Collector } from "./types";
+import { workable } from "./workable";
 
 export const COLLECTORS = {
   smartrecruiters: smartRecruiters,
   greenhouse,
   lever,
+  workable,
+  ashby,
+  recruitee,
   bdjobs,
 } satisfies Record<string, Collector>;
 

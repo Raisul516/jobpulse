@@ -177,7 +177,9 @@ With a confirmed CV profile, every job gets `match.eligibility`: mandatory requi
 
 ### Automatic sources (web page: http://localhost:3000/sources)
 
-JobPulse checks company career pages on **SmartRecruiters, Greenhouse and Lever** through their public job APIs — 10 seconds after the backend starts, then every 3 hours (`COLLECT_INTERVAL_HOURS` to change, `COLLECT_DISABLED=1` to turn off).
+JobPulse checks company career pages on **SmartRecruiters, Greenhouse, Lever, Workable, Ashby and Recruitee** through their official public job APIs (made for companies to show their jobs elsewhere, no key needed) — 10 seconds after the backend starts, then every 3 hours (`COLLECT_INTERVAL_HOURS` to change, `COLLECT_DISABLED=1` to turn off).
+
+How to find a company's platform: open its careers page and click a job or "Apply" — the link shows it, e.g. `apply.workable.com/acme`, `jobs.ashbyhq.com/acme`, `acme.recruitee.com`, `jobs.lever.co/acme`, `boards.greenhouse.io/acme`, `jobs.smartrecruiters.com/Acme`. Paste that link on the Sources page. (Recruitee companies on their own domain, e.g. careers.acme.com, can't be detected; use the `acme.recruitee.com` address.) Salaries are only stored when given in BDT per month.
 
 - Complete new jobs with nothing similar already saved are added automatically.
 - Jobs with missing details or that look like an existing job wait in the review list (`/import`), with the reason.
