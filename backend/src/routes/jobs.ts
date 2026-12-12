@@ -8,6 +8,7 @@ import { findPossibleDuplicates } from "../lib/importQueries";
 import { findJobById, findJobs, findLocations } from "../lib/jobQueries";
 import { isFieldId } from "../lib/fields";
 import { addMatches } from "../lib/matchForUser";
+import { improvementFor } from "../lib/skillSimulator";
 import { JOB_CATEGORIES, JOB_TYPES, JobCategory, JobSort, JobType, SORTS } from "../types/job";
 
 export const jobsRouter = Router();
@@ -117,6 +118,7 @@ jobsRouter.get("/:id", async (req, res) => {
   // Same match + eligibility as the job list, plus what the detail page needs:
   // the requirements JobPulse read from the text, and every site this vacancy was found on.
   const [withMatch] = (await addMatches(userId, [job])).jobs;
+  const improvement = await improvementFor(userId, job); // "what would raise my score?"
   const requirements = extractRequirements(`${job.title}\n${job.description ?? ""}`);
   const sources = await db
     .select({
@@ -132,5 +134,5 @@ jobsRouter.get("/:id", async (req, res) => {
     .where(eq(jobSourceRecords.jobId, id))
     .orderBy(asc(jobSourceRecords.fetchedAt));
 
-  res.json({ job: withMatch, requirements, sources });
+  res.json({ job: withMatch, improvement, requirements, sources });
 });

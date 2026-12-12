@@ -107,6 +107,10 @@ Which skills do the jobs that suit you ask for, and which are missing from your 
 - Skills are counted per job and split into **Missing from your CV** and **You have these**; soft skills and languages are shown separately.
 - **Make a learning plan**: the LLM gets only the top gaps with their numbers and your CV profile, and writes the 3 skills to learn first, a 4-week plan and a project idea.
 
+### On a job's own page: How to raise this score
+
+Open any job to see the skills it mentions that aren't on your CV, and what the score would become with one of them, with all of them, with the years of experience you're short, and with both. If 2 of 5 skills are enough to reach your threshold, it says so; if a degree or your filters are in the way, it says that too. Same calculation as below.
+
 ### What if I learned this?
 
 Pick up to 5 missing skills, and optionally 1 or 2 more years of experience, to see which jobs' match scores would change: new matches, matches that get stronger, and jobs that still don't match with the reason ("2–4 years experience: You have 1 year").

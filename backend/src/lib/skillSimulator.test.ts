@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Eligibility } from "./eligibility";
 import { MatchableJob, matchJob, Preferences } from "./matching";
-import { blocker, rankSkills, simulate } from "./skillSimulator";
+import { blocker, improveJob, rankSkills, simulate } from "./skillSimulator";
 
 const prefs: Preferences = {
   keywords: [],
@@ -120,6 +120,41 @@ describe("blocker", () => {
     expect(kind(entry(2, "React", { eligibility: fail }))).toBe("requirement");
     expect(kind(entry(3, "React", { location: "Sylhet", needsYears: 3 }))).toBe("filters");
     expect(kind(entry(4, "React", { similarity: 0.3 }))).toBe("score");
+  });
+});
+
+describe("improveJob", () => {
+  it("shows one skill, all skills, and how many are enough", () => {
+    // similarity 0.35 -> 38%: 63% now, about 4 points per skill
+    const r = improveJob(entry(1, "React, Docker, AWS", { similarity: 0.35 }), ["AWS", "Docker", "COBOL"], 0, 70);
+    expect(r.skills).toEqual(["AWS", "Docker"]); // the job doesn't mention COBOL
+    expect(r.now).toEqual({ score: 63, isMatch: false });
+    expect(r.oneSkill).toEqual({ score: 68, isMatch: false });
+    expect(r.allSkills).toEqual({ score: 72, isMatch: true });
+    expect(r.enough).toBe(2);
+    expect(r.experience).toBeNull();
+    expect(r.blockedBy).toBeNull();
+  });
+
+  it("shows experience apart, and skills on top of it", () => {
+    const r = improveJob(entry(1, "React and Docker", { needsYears: 2, similarity: 0.4 }), ["Docker"], 2, 70);
+    expect(r.enough).toBeNull();
+    expect(r.experience).toEqual({ years: 2, score: 68, isMatch: false });
+    expect(r.both).toEqual({ score: 72, isMatch: true });
+    expect(r.blockedBy).toBeNull();
+  });
+
+  it("says what's still in the way when nothing here is enough", () => {
+    const fail: Eligibility = { status: "fail", checks: [{ requirement: "Masters degree", status: "fail", reason: "Bachelor" }] };
+    const r = improveJob(entry(1, "React and Docker", { eligibility: fail }), ["Docker"], 0, 70);
+    expect(r.enough).toBeNull();
+    expect(r.blockedBy).toEqual({ kind: "requirement", text: "Masters degree: Bachelor" });
+  });
+
+  it("has nothing to offer when no skill is missing", () => {
+    const r = improveJob(entry(1, "React", { similarity: 0.3 }), [], 0, 70);
+    expect(r).toMatchObject({ skills: [], oneSkill: null, allSkills: null, experience: null, both: null, enough: null });
+    expect(r.blockedBy?.kind).toBe("score");
   });
 });
 

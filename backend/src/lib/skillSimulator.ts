@@ -3,10 +3,11 @@
 // Uses the very same scoring as the job list. Nothing is saved. Age, degree, career fields and
 // "similar to your CV" stay as they are now, so the result is the effect of your choice alone.
 // Only jobs in your career fields count: otherwise the best advice for a programmer could be "learn Marketing".
+import { extractRequirements } from "./eligibility";
 import { fieldLabel } from "./fields";
 import { findJobs } from "./jobQueries";
-import { findOpenJobSkills, skillKey, SOFT_SKILLS } from "./skillGap";
-import { loadScorer, WhatIf } from "./matchForUser";
+import { findJobSkills, skillKey, SOFT_SKILLS } from "./skillGap";
+import { loadScorer, ScorableJob, WhatIf } from "./matchForUser";
 import { containsKeyword, isMatchableSkill, MatchResult } from "./matching";
 
 export const MAX_SKILLS = 5;
@@ -102,6 +103,61 @@ export function rankSkills(entries: SimEntry[], skills: string[], threshold: num
     .map((x) => x.option);
 }
 
+// ---------- One job: "what would raise my score here?" (the job's own page) ----------
+export type Step = { score: number; isMatch: boolean };
+export type JobImprovement = {
+  threshold: number;
+  now: Step;
+  skills: string[]; // the job mentions these and they aren't on your CV
+  oneSkill: Step | null; // with any one of them (they all count the same); null = no gain
+  enough: number | null; // how many of them are enough to make it a match; null = skills alone can't
+  allSkills: Step | null;
+  experience: (Step & { years: number }) | null; // with the years you're short
+  both: Step | null; // all skills and the years
+  blockedBy: { kind: BlockerKind; text: string } | null; // what's still in the way after all of that
+};
+
+export function improveJob({ job, now, scoreWith }: SimEntry, missing: string[], yearsShort: number, threshold: number): JobImprovement {
+  const skills = missing.filter((s) => mentions(job, s));
+  const step = (m: MatchResult): Step => ({ score: m.score, isMatch: m.isMatch });
+  const better = (m: MatchResult, than: MatchResult) => m.score > than.score || (m.isMatch && !than.isMatch);
+
+  const one = scoreWith({ skills: skills.slice(0, 1), years: 0 });
+  const all = scoreWith({ skills, years: 0 });
+  const older = scoreWith({ skills: [], years: yearsShort });
+  const both = scoreWith({ skills, years: yearsShort });
+  const enough = now.isMatch ? -1 : skills.findIndex((_, i) => scoreWith({ skills: skills.slice(0, i + 1), years: 0 }).isMatch);
+
+  return {
+    threshold,
+    now: step(now),
+    skills,
+    oneSkill: better(one, now) ? step(one) : null,
+    enough: enough >= 0 ? enough + 1 : null,
+    allSkills: better(all, now) ? step(all) : null,
+    experience: yearsShort > 0 && better(older, now) ? { ...step(older), years: yearsShort } : null,
+    both: yearsShort > 0 && better(both, older) && better(both, all) ? step(both) : null,
+    blockedBy: both.isMatch ? null : blocker(both, threshold),
+  };
+}
+
+// null = no CV skills confirmed yet
+export async function improvementFor(userId: number, job: ScorableJob & SimJob): Promise<JobImprovement | null> {
+  const { scoreJob, prefs, profile } = await loadScorer(userId, [job]);
+  const now = scoreJob(job).match;
+  if (!prefs || !now || !profile?.skills.some(isMatchableSkill)) return null;
+
+  const mine = new Set(profile.skills.map(skillKey));
+  const missing = (await findJobSkills([job.id])).filter((s) => isMatchableSkill(s) && !mine.has(skillKey(s)));
+  // technical skills first; soft skills count in the score too
+  missing.sort((a, b) => Number(SOFT_SKILLS.has(a)) - Number(SOFT_SKILLS.has(b)) || a.localeCompare(b));
+
+  const asked = extractRequirements(`${job.title}\n${job.description ?? ""}`).minExperienceYears ?? 0;
+  const yearsShort = profile.experienceYears === null ? 0 : Math.max(0, asked - profile.experienceYears);
+  return improveJob({ job, now, scoreWith: (w) => scoreJob(job, w).match! }, missing, yearsShort, prefs.matchThreshold);
+}
+
+// ---------- All jobs in your fields (the Skill gap page) ----------
 // null = no CV skills confirmed yet, so there's no score to add to
 async function load(userId: number) {
   const open = await findJobs({ search: "", location: "", jobType: null, category: null, sort: "newest" }, userId);
@@ -127,7 +183,7 @@ export async function simulatorOptionsFor(userId: number, years: number) {
   const heldBack: Record<BlockerKind, number> = { filters: 0, experience: 0, requirement: 0, score: 0 };
   for (const { now } of entries) if (!now.isMatch) heldBack[blocker(now, threshold).kind]++;
 
-  const inScope = await findOpenJobSkills(entries.map((e) => e.job.id));
+  const inScope = await findJobSkills(entries.map((e) => e.job.id));
   const missing = inScope.filter((s) => !SOFT_SKILLS.has(s) && !mySkills.has(skillKey(s)));
   const base = years
     ? entries.map(({ job, scoreWith }) => ({

@@ -89,7 +89,7 @@ async function loadTargetJobs(userId: number): Promise<{ jobs: GapJob[]; basedOn
 }
 
 // Every skill these jobs ask for, once each.
-export async function findOpenJobSkills(jobIds: number[]): Promise<string[]> {
+export async function findJobSkills(jobIds: number[]): Promise<string[]> {
   if (!jobIds.length) return [];
   const rows = await db.select({ skills: jobs.skills }).from(jobs).where(inArray(jobs.id, jobIds));
   return [...new Set(rows.flatMap((r) => r.skills ?? []))];

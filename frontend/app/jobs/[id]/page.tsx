@@ -23,6 +23,7 @@ import AiExplain from "../../components/AiExplain";
 import CoverLetter from "../../components/CoverLetter";
 import DeadlineBadge from "../../components/DeadlineBadge";
 import { formatSalary } from "../../components/JobCard";
+import JobImprove, { JobImprovement } from "../../components/JobImprove";
 import { api } from "../../lib/api";
 import { saveJob, STATUS_LABELS, unsaveJob } from "../../lib/saved";
 import { Job } from "../../types/job";
@@ -39,6 +40,7 @@ type Requirements = {
   freshersWelcome?: boolean;
 };
 
+type Detail = { job: Job; improvement: JobImprovement | null; requirements: Requirements; sources: FoundOn[] };
 type FoundOn = { name: string; adapter: string; url: string; firstSeen: string; lastSeen: string | null; removed: boolean };
 
 function requirementLines(r: Requirements): string[] {
@@ -87,12 +89,12 @@ export default function JobDetailPage({ params }: PageProps<"/jobs/[id]">) {
 
 function JobDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const [data, setData] = useState<{ job: Job; requirements: Requirements; sources: FoundOn[] } | null>(null);
+  const [data, setData] = useState<Detail | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api<{ job: Job; requirements: Requirements; sources: FoundOn[] }>(`/api/jobs/${encodeURIComponent(id)}`)
+    api<Detail>(`/api/jobs/${encodeURIComponent(id)}`)
       .then(setData)
       .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load this job."));
   }, [id]);
@@ -124,7 +126,7 @@ function JobDetail({ params }: { params: Promise<{ id: string }> }) {
   }
   if (!data) return <DetailSkeleton />;
 
-  const { job, requirements, sources } = data;
+  const { job, improvement, requirements, sources } = data;
   const reqLines = requirementLines(requirements);
   const eligibility = job.match?.eligibility;
   const advanced = job.savedStatus && job.savedStatus !== "saved";
@@ -228,6 +230,8 @@ function JobDetail({ params }: { params: Promise<{ id: string }> }) {
           </div>
         </section>
       ) : null}
+
+      {improvement ? <JobImprove improvement={improvement} /> : null}
 
       {/* ----- AI explanation (RAG) ----- */}
       <AiExplain jobId={job.id} />
