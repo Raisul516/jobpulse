@@ -19,9 +19,12 @@ export const DEFAULT_PREFERENCES: Preferences = {
   matchThreshold: 70,
 };
 
-type ScorableJob = MatchableJob & { id: number; deadline: string | null };
+export type ScorableJob = MatchableJob & { id: number; deadline: string | null };
 
-export async function addMatches<T extends ScorableJob>(userId: number, jobs: T[]) {
+// Loads everything needed to score these jobs for this user once; scoring itself is then plain calculation.
+// whatIf = "what if I also had these?" (lib/skillSimulator.ts): added to your own skills and experience, nothing else changes.
+export type WhatIf = { skills: string[]; years: number };
+export async function loadScorer(userId: number, jobs: ScorableJob[]) {
   const [savedPrefs, profile] = await Promise.all([getPreferences(userId), getProfileForMatching(userId)]);
   // null = you have set neither preferences nor a CV, so there's nothing to match against
   const prefs = savedPrefs ?? (profile ? DEFAULT_PREFERENCES : null);
@@ -30,19 +33,20 @@ export async function addMatches<T extends ScorableJob>(userId: number, jobs: T[
     ? await similarities(profile.embedding, jobs.map((j) => j.id))
     : new Map<number, number>();
 
-  const withMatch = jobs.map((job) => {
+  function scoreJob(job: ScorableJob, whatIf?: WhatIf) {
     let match: MatchResult | null = null;
     const fieldId = detectJobField(job);
     const field = fieldId ? { id: fieldId, label: fieldLabel(fieldId) } : null;
     if (prefs) {
+      const experienceYears = profile && whatIf?.years ? (profile.experienceYears ?? 0) + whatIf.years : profile?.experienceYears ?? null;
       const req = profile ? extractRequirements(`${job.title}\n${job.description ?? ""}`) : null;
       const cv =
         profile && req
           ? {
-              skills: profile.skills,
+              skills: [...profile.skills, ...(whatIf?.skills ?? [])],
               similarity: similarity.get(job.id) ?? null,
               // the job's mandatory requirements, checked against your confirmed profile
-              eligibility: checkEligibility(req, profile, {
+              eligibility: checkEligibility(req, { ...profile, experienceYears }, {
                 deadline: job.deadline,
                 isGovernment: job.category === "Government",
               }),
@@ -50,7 +54,7 @@ export async function addMatches<T extends ScorableJob>(userId: number, jobs: T[
                 min: req.minExperienceYears,
                 max: req.maxExperienceYears,
                 freshersWelcome: req.freshersWelcome,
-                yours: profile.experienceYears,
+                yours: experienceYears,
               },
             }
           : undefined;
@@ -61,11 +65,16 @@ export async function addMatches<T extends ScorableJob>(userId: number, jobs: T[
         field && myFields.length ? { label: field.label, inYours: myFields.includes(field.id), fromCv } : undefined
       );
     }
-    return { ...job, field, match };
-  });
+    return { field, match };
+  }
 
+  return { scoreJob, prefs, profile, myFields, savedPrefs };
+}
+
+export async function addMatches<T extends ScorableJob>(userId: number, jobs: T[]) {
+  const { scoreJob, prefs, profile, myFields, savedPrefs } = await loadScorer(userId, jobs);
   return {
-    jobs: withMatch,
+    jobs: jobs.map((job) => ({ ...job, ...scoreJob(job) })),
     myFields,
     hasPreferences: prefs !== null,
     hasCvProfile: profile !== null,

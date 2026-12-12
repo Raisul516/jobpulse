@@ -239,7 +239,7 @@ export function similarityToScore(similarity: number): number {
 // One- or two-letter skill names ("C", "R") and "Go" are ordinary words or letters in job text,
 // so they would match almost everything.
 const AMBIGUOUS_SKILLS = new Set(["go"]);
-function isMatchableSkill(skill: string): boolean {
+export function isMatchableSkill(skill: string): boolean {
   const s = skill.trim().toLowerCase();
   return s.length > 1 && !AMBIGUOUS_SKILLS.has(s);
 }

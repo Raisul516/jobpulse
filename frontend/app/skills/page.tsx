@@ -5,6 +5,7 @@
 import { ChartColumnIncreasing, Loader2, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import SkillSimulator from "../components/SkillSimulator";
 import { api, ApiError } from "../lib/api";
 
 type SkillCount = { skill: string; jobs: number; percent: number; examples: { id: number; title: string; company: string }[] };
@@ -53,7 +54,7 @@ function SkillList({ title, items, have, empty }: { title: string; items: SkillC
   const [all, setAll] = useState(false);
   const shown = all ? items : items.slice(0, SHOW);
   return (
-    <section className="card space-y-4 p-5">
+    <section className="card min-w-0 space-y-4 p-5">
       <h2 className="section-title">{title}</h2>
       {items.length ? (
         <ul className="space-y-4">
@@ -136,6 +137,8 @@ export default function SkillsPage() {
                 </>
               )}
             </p>
+
+            <SkillSimulator />
 
             <section className="card space-y-3 p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">

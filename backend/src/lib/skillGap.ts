@@ -2,7 +2,7 @@
 //   1. Pick your target jobs: the open jobs closest in meaning to your CV (or all open jobs if there's no CV yet).
 //   2. Count how many of them ask for each skill (job skills are found by the ai-service, same list as CVs).
 //   3. Skills you have = strengths, skills you don't = gaps, most asked first.
-import { and, eq, gte, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { db } from "../db/client";
 import { jobs } from "../db/schema";
@@ -86,6 +86,13 @@ async function loadTargetJobs(userId: number): Promise<{ jobs: GapJob[]; basedOn
   }
   const rows = await db.select(columns).from(jobs).where(open).limit(300);
   return { jobs: rows.map((r) => ({ ...r, skills: r.skills ?? [] })), basedOnCv: false };
+}
+
+// Every skill these jobs ask for, once each.
+export async function findOpenJobSkills(jobIds: number[]): Promise<string[]> {
+  if (!jobIds.length) return [];
+  const rows = await db.select({ skills: jobs.skills }).from(jobs).where(inArray(jobs.id, jobIds));
+  return [...new Set(rows.flatMap((r) => r.skills ?? []))];
 }
 
 export async function skillGapFor(userId: number): Promise<SkillGap> {

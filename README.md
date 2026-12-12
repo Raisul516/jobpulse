@@ -107,6 +107,16 @@ Which skills do the jobs that suit you ask for, and which are missing from your 
 - Skills are counted per job and split into **Missing from your CV** and **You have these**; soft skills and languages are shown separately.
 - **Make a learning plan**: the LLM gets only the top gaps with their numbers and your CV profile, and writes the 3 skills to learn first, a 4-week plan and a project idea.
 
+### What if I learned this?
+
+Pick up to 5 missing skills, and optionally 1 or 2 more years of experience, to see which jobs' match scores would change: new matches, matches that get stronger, and jobs that still don't match with the reason ("2–4 years experience: You have 1 year").
+
+- It runs the **same scoring as the job list** (`matchJob`) with your choice added, so the numbers always agree. No AI call, nothing is saved.
+- Only open jobs in your career fields count; otherwise the "best" skill for a programmer could be Marketing. No fields known yet = all jobs.
+- Skills are ordered by new matches first, then by points gained on jobs where only the score is too low. Points on a job you can't get anyway (degree, experience) don't push a skill up.
+- It also counts what holds your other jobs back (experience, another requirement, the score), because learning a skill doesn't help with a job that wants 5 years.
+- "Similar to your CV" and your career fields stay as they are, so the real score after updating your CV can be a little different. "Go", "C" and "R" can't be tried: the score ignores them, as they look like ordinary words.
+
 ## End-to-end tests (real browser)
 
 `e2e/` uses Playwright: it creates a **separate** database `jobpulse_e2e` (your real data is never touched), starts a test backend on port 4100 and a production build of the website on 3100, then Chromium creates an account, filters and saves jobs, checks the AI pages fail politely without an AI service, and logs out and in.
