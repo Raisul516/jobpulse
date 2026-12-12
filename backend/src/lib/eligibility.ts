@@ -100,10 +100,11 @@ export function subjectsIn(text: string): string[] {
 }
 
 // (?![a-z]) after each English form, so "b.a" doesn't match "bank" and "ma" doesn't match "manager".
+// "1 year of post-graduate working experience" means work after graduating, not a Masters.
 // "Masters" is checked before "Bachelor" and "স্নাতকোত্তর" before "স্নাতক".
 const LEVEL_PATTERNS: [RegExp, EducationLevel][] = [
   [/\b(ph\.?\s?d|doctorate)(?![a-z])/i, "PhD"],
-  [/\b(master'?s?|m\.?\s?sc|mba|m\.?\s?s\.?s|post[\s-]?graduat\w*)(?![a-z])|স্নাতকোত্তর/i, "Masters"],
+  [/\b(master'?s?|m\.?\s?sc|mba|m\.?\s?s\.?s|post[\s-]?graduat\w*(?!\s+(?:(?:work|working|professional|relevant|industry)\s+)*experience))(?![a-z])|স্নাতকোত্তর/i, "Masters"],
   [/\b(bachelor'?s?|b\.?\s?sc|bba|b\.?\s?s\.?s|b\.\s?a\.?|honou?rs|(?<!post[\s-]?)graduat(?:e|es|ion)|undergraduate degree)(?![a-z])|স্নাতক(?!োত্তর)/i, "Bachelor"],
   [/\bdiploma(?![a-z])/i, "Diploma"],
   [/\b(hsc|h\.s\.c|higher secondary)(?![a-z])|উচ্চ মাধ্যমিক|এইচএসসি/i, "HSC"],

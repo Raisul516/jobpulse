@@ -22,6 +22,13 @@ describe("extractRequirements", () => {
     expect(req.subjects).toBeUndefined(); // "any discipline"
   });
 
+  it("post-graduate experience is work after graduating, not a Masters degree", () => {
+    const req = extractRequirements("Requirements: Has at least 1 year of post-graduate working experience.");
+    expect(req.minEducation).toBeUndefined();
+    expect(req.minExperienceYears).toBe(1);
+    expect(extractRequirements("Educational requirement: post graduate degree with experience.").minEducation).toBe("Masters");
+  });
+
   it("reads age ranges and Bangla", () => {
     expect(extractRequirements("Age: 18 to 30 years.")).toMatchObject({ minAge: 18, maxAge: 30 });
     expect(extractRequirements("প্রার্থীর বয়স সর্বোচ্চ ৩২ বছর।").maxAge).toBe(32);
