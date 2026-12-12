@@ -48,19 +48,21 @@ Personal job-intelligence and alert app for Bangladesh. See [documentation/roadm
 
 | Part | Where | Notes |
 |---|---|---|
-| Database | [Neon](https://neon.tech) (free) | Postgres with pgvector + pg_trgm. Use the **pooled** connection string. |
-| AI service | [Hugging Face Spaces](https://huggingface.co/spaces) (free CPU, Docker) | `ai-service/Dockerfile`. Copied there by `.github/workflows/deploy-ai-space.yml`. |
-| Backend | [Render](https://render.com) (free) | `render.yaml` blueprint. Runs migrations on every start. |
-| Website | [Vercel](https://vercel.com) (free) | Root directory `frontend`, env `BACKEND_URL`. `/api/*` is forwarded to the backend, so the login cookie stays on the website's own address. |
-| Keep awake | GitHub Actions | `.github/workflows/keep-awake.yml` pings the backend and AI service every 10 minutes (free Render sleeps after 15 min). |
+| Database | [Neon](https://neon.tech) | Postgres with pgvector + pg_trgm. Use the **pooled** connection string. |
+| AI service | [Render](https://render.com) | `ai-service/Dockerfile`: the same embedding model as on your computer, loaded in a way that needs about 200 MB (the free plan has 512 MB). |
+| Backend | Render | Runs database migrations on every start. |
+| Website | [Vercel](https://vercel.com) | Root directory `frontend`, env `BACKEND_URL`. `/api/*` is forwarded to the backend, so the login cookie stays on the website's own address. |
+| Wake-up | GitHub Actions | `.github/workflows/keep-awake.yml` wakes the backend every 3 hours to collect jobs and send notifications. |
 
-Settings, in one place:
-- **Hugging Face Space** → Settings → Secrets: `AI_SERVICE_TOKEN` (any long random string) and `LLM_API_KEY` (your Gemini key, for the AI features).
-- **Render**: `DATABASE_URL` (Neon), `AI_SERVICE_URL` (`https://<hf-name>-<space-name>.hf.space`), `AI_SERVICE_TOKEN` (same string), `VAPID_*` (same as `backend/.env`).
-- **Vercel**: `BACKEND_URL` = the Render address (`https://jobpulse-api.onrender.com`).
-- **GitHub repo** → Settings → Secrets and variables → Actions: variables `BACKEND_URL`, `AI_SERVICE_URL`, `HF_SPACE` (`<hf-name>/<space-name>`), secret `HF_TOKEN` (Hugging Face token with write access).
+1. **Render** → New → Blueprint → this repo. `render.yaml` sets up both services and asks for `DATABASE_URL` (Neon), `LLM_API_KEY` (Gemini, as in `ai-service/.env`) and the three `VAPID_*` values (as in `backend/.env`). The secret between the two services is made by Render.
+2. Check that the AI service really got the address `https://jobpulse516-ai.onrender.com`. If not, change `AI_SERVICE_URL` on the backend.
+3. **Vercel** → Add New Project → this repo → Root Directory `frontend` → env `BACKEND_URL` = the backend's Render address.
+4. **GitHub repo** → Settings → Secrets and variables → Actions → Variables → `BACKEND_URL` = the same address.
+5. Open the website and create your account right away: whoever comes first becomes the owner. (Not needed if you copied your local database to Neon, because your account comes along.)
 
-Limits of the free setup: the first request after a sleep can take ~1 minute; GitHub may pause scheduled workflows after 60 days without commits (re-enable in the Actions tab).
+Limits of the free setup:
+- Both Render services sleep after 15 minutes without use, and share 750 hours a month. The first visit after a sleep takes about a minute.
+- GitHub may start the wake-ups late or skip some, and pauses them after 60 days without commits (re-enable in the Actions tab).
 
 ## AI answers (RAG)
 

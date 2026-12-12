@@ -1,0 +1,11 @@
+# What the Docker image needs: like requirements.txt, but with the low-memory model loader
+# (app/light_model.py) instead of fastembed, and no test tools.
+fastapi==0.163.1
+uvicorn==0.54.0
+python-multipart
+pypdf==7.1.0
+python-docx==1.2.0
+httpx==0.29.0
+numpy==2.5.5
+onnxruntime==1.32.0
+sentencepiece==0.2.3

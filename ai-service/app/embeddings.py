@@ -12,6 +12,7 @@ from pathlib import Path
 MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 DIMENSIONS = 384
 CACHE_DIR = Path(__file__).resolve().parent.parent / ".models"
+LIGHT_DIR = Path(__file__).resolve().parent.parent / "model"  # only in the Docker image, see light_model.py
 MAX_CHARS = 2000  # the model only reads ~128 words anyway; longer text just costs time
 
 _model = None
@@ -21,6 +22,10 @@ _lock = threading.Lock()
 def _get_model():
     global _model
     with _lock:
+        if _model is None and (LIGHT_DIR / "model.onnx").exists():
+            from .light_model import LightModel
+
+            _model = LightModel(LIGHT_DIR)
         if _model is None:
             from fastembed import TextEmbedding  # imported here so tests don't need the model
 

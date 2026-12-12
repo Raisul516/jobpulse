@@ -111,6 +111,7 @@ function AuthForm({ mode, onDone }: { mode: "setup" | "login"; onDone: () => voi
 export default function AuthGate({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [error, setError] = useState("");
+  const [slow, setSlow] = useState(false);
 
   const check = useCallback(() => {
     api<Status>("/api/auth/status")
@@ -128,6 +129,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, check);
   }, [check]);
 
+  // The free server sleeps when nobody uses it: say why the first visit takes long
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 4000);
+    return () => clearTimeout(timer);
+  }, []);
+
   if (error && !status) {
     return (
       <main className="page-narrow">
@@ -142,8 +149,9 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   }
   if (!status) {
     return (
-      <main className="flex flex-1 items-center justify-center py-20 text-muted">
+      <main className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-20 text-center text-muted">
         <Loader2 className="animate-spin" aria-label="Loading" />
+        {slow ? <p className="text-sm">Waking up the server. This can take about a minute.</p> : null}
       </main>
     );
   }

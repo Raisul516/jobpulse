@@ -1,11 +1,11 @@
 // "How well does each of these jobs fit this user?" — used by the job list AND the notifier,
 // so both always agree on what counts as a match.
-import { checkEligibility, extractRequirements } from "./eligibility";
+import { checkEligibility, extractRequirements, Requirements } from "./eligibility";
 import { similarities } from "./jobEmbeddings";
 import { MatchableJob, matchJob, MatchResult, Preferences } from "./matching";
 import { getPreferences, StoredPreferences } from "./preferences";
 import { getProfileForMatching } from "./profile";
-import { detectJobField, fieldLabel } from "./fields";
+import { detectJobField, FieldId, fieldLabel } from "./fields";
 import { activeFields } from "./userFields";
 
 // Used when you uploaded a CV but haven't set preferences: no filters, default threshold.
@@ -21,6 +21,22 @@ export const DEFAULT_PREFERENCES: Preferences = {
 
 export type ScorableJob = MatchableJob & { id: number; deadline: string | null };
 
+// What a job's text says (its field and requirements) doesn't depend on the user, and reading hundreds of texts
+// is slow on a small server. So each job is read once and remembered until its text changes.
+type Reading = { title: string; description: string | null; category: string; fieldId: FieldId | null; requirements: Requirements };
+const readings = new Map<number, Reading>();
+const MAX_READINGS = 3000;
+
+export function readJob(job: ScorableJob): Reading {
+  const known = readings.get(job.id);
+  if (known && known.title === job.title && known.description === job.description && known.category === job.category) return known;
+  const { title, description, category } = job;
+  const reading = { title, description, category, fieldId: detectJobField(job), requirements: extractRequirements(`${title}\n${description ?? ""}`) };
+  if (readings.size >= MAX_READINGS) readings.clear();
+  readings.set(job.id, reading);
+  return reading;
+}
+
 // Loads everything needed to score these jobs for this user once; scoring itself is then plain calculation.
 // whatIf = "what if I also had these?" (lib/skillSimulator.ts): added to your own skills and experience, nothing else changes.
 export type WhatIf = { skills: string[]; years: number };
@@ -35,11 +51,11 @@ export async function loadScorer(userId: number, jobs: ScorableJob[]) {
 
   function scoreJob(job: ScorableJob, whatIf?: WhatIf) {
     let match: MatchResult | null = null;
-    const fieldId = detectJobField(job);
+    const { fieldId, requirements } = readJob(job);
     const field = fieldId ? { id: fieldId, label: fieldLabel(fieldId) } : null;
     if (prefs) {
       const experienceYears = profile && whatIf?.years ? (profile.experienceYears ?? 0) + whatIf.years : profile?.experienceYears ?? null;
-      const req = profile ? extractRequirements(`${job.title}\n${job.description ?? ""}`) : null;
+      const req = profile ? requirements : null;
       const cv =
         profile && req
           ? {

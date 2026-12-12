@@ -36,19 +36,34 @@ export type MatchResult = {
   eligibility: Eligibility | null; // null = no confirmed CV profile to check against
 };
 
+// Scoring asks for ~50 keywords in the same job text, for hundreds of jobs: keep the last lower-cased text
+// and the finished patterns instead of making them again every time.
+let lastText = { text: "", lower: "" };
+function lowerCase(text: string): string {
+  if (lastText.text !== text) lastText = { text, lower: text.toLowerCase() };
+  return lastText.lower;
+}
+const patterns = new Map<string, RegExp>();
+
 // Whole-word match for English ("java" must not match "javascript"); plain "contains" for Bangla,
 // because \b word boundaries don't work with Bangla letters.
 export function containsKeyword(text: string, keyword: string): boolean {
   const k = keyword.trim().toLowerCase();
   if (!k) return false;
-  const t = text.toLowerCase();
-  if (/[^\x00-\x7f]/.test(k)) return t.includes(k);
+  const t = lowerCase(text);
+  if (!t.includes(k)) return false; // quick check that settles most cases
+  if (/[^\x00-\x7f]/.test(k)) return true;
+  const known = patterns.get(k);
+  if (known) return known.test(t);
   const escaped = k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   // Word boundary only on a side where the keyword starts/ends with a letter or digit,
   // so "c++" and ".net" (in "ASP.NET") still match.
   const before = /^[a-z0-9]/.test(k) ? "(?<![a-z0-9])" : "";
   const after = /[a-z0-9]$/.test(k) ? "(?![a-z0-9])" : "";
-  return new RegExp(`${before}${escaped}${after}`, "i").test(t);
+  const pattern = new RegExp(`${before}${escaped}${after}`);
+  if (patterns.size > 2000) patterns.clear();
+  patterns.set(k, pattern);
+  return pattern.test(t);
 }
 
 const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();

@@ -1,16 +1,30 @@
-# Render blueprint for the JobPulse backend (free plan).
+# Render blueprint: the JobPulse backend and AI service, both on the free plan.
 # Render -> New -> Blueprint -> pick this repo. It asks for the values marked sync: false.
 services:
   - type: web
-    name: jobpulse-api
-    runtime: node
+    name: jobpulse516-ai
+    runtime: docker
     plan: free
     region: singapore # closest to Bangladesh
+    rootDir: ai-service
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass # only after the GitHub checks are green
+    envVars:
+      - key: AI_SERVICE_TOKEN # made by Render; the backend gets the same one below
+        generateValue: true
+      - key: LLM_API_KEY # Gemini key, same as in ai-service/.env
+        sync: false
+
+  - type: web
+    name: jobpulse516-api
+    runtime: node
+    plan: free
+    region: singapore
     rootDir: backend
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm run start:prod # applies new database migrations, then starts the API
     healthCheckPath: /api/health
-    autoDeploy: true
+    autoDeployTrigger: checksPass
     envVars:
       - key: NODE_ENV
         value: production # also makes the login cookie HTTPS-only
@@ -20,13 +34,16 @@ services:
         value: "2" # Vercel + Render's load balancer
       - key: EMBED_INTERVAL_MINUTES
         value: "30"
+      - key: AI_SERVICE_URL # check it after the first deploy: Render adds letters if the name is taken
+        value: https://jobpulse516-ai.onrender.com
+      - key: AI_SERVICE_TOKEN
+        fromService:
+          type: web
+          name: jobpulse516-ai
+          envVarKey: AI_SERVICE_TOKEN
       - key: DATABASE_URL # from Neon (the "pooled" connection string)
         sync: false
-      - key: AI_SERVICE_URL # e.g. https://<your-name>-jobpulse-ai.hf.space
-        sync: false
-      - key: AI_SERVICE_TOKEN # same secret as on the Hugging Face Space
-        sync: false
-      - key: VAPID_PUBLIC_KEY
+      - key: VAPID_PUBLIC_KEY # these three: same as in backend/.env
         sync: false
       - key: VAPID_PRIVATE_KEY
         sync: false

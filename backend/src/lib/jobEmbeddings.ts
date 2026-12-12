@@ -1,9 +1,9 @@
 // Gives every open job an embedding (its meaning as numbers) so it can be compared with your CV.
 // Runs in small batches in the background; if the AI service is off, it simply tries again later.
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "../db/client";
 import { jobs } from "../db/schema";
-import { aiServiceIsUp, embedTexts, extractSkills } from "./aiService";
+import { aiServiceIsUp, embedTexts, extractSkills, WAKE_MS } from "./aiService";
 
 const BATCH = 32;
 
@@ -15,10 +15,17 @@ export function jobText(job: { title: string; company: string; description: stri
 let running = false;
 
 export async function embedMissingJobs(): Promise<number> {
-  if (running || !(await aiServiceIsUp())) return 0;
+  if (running) return 0;
   running = true;
   let done = 0;
   try {
+    // Don't wake a sleeping AI service for nothing
+    const [waiting] = await db
+      .select({ id: jobs.id })
+      .from(jobs)
+      .where(and(eq(jobs.status, "open"), or(isNull(jobs.embedding), isNull(jobs.skills))))
+      .limit(1);
+    if (!waiting || !(await aiServiceIsUp(WAKE_MS))) return 0;
     while (true) {
       const batch = await db
         .select({ id: jobs.id, title: jobs.title, company: jobs.company, description: jobs.description })

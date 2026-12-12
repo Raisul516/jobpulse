@@ -6,7 +6,7 @@
 import { NextFunction, Request, Response, Router } from "express";
 import multer from "multer";
 import { z } from "zod";
-import { aiServiceIsUp, AiServiceError, parseCv } from "../lib/aiService";
+import { aiServiceIsUp, aiServiceSleeps, AiServiceError, parseCv } from "../lib/aiService";
 import { currentUserId } from "../lib/currentUser";
 import { confirmProfile, deleteProfile, getLatestUpload, getProfile, saveUpload } from "../lib/profile";
 
@@ -65,7 +65,8 @@ profileRouter.get("/", async (_req, res) => {
     getLatestUpload(userId),
     aiServiceIsUp(),
   ]);
-  res.json({ profile, latestUpload, aiServiceUp });
+  // Asleep is fine: the check above has just woken it, and an upload waits for it
+  res.json({ profile, latestUpload, aiServiceUp: aiServiceUp || aiServiceSleeps });
 });
 
 profileRouter.post("/cv", handleUpload, async (req, res) => {
