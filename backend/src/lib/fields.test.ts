@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EVAL_JOBS } from "../eval/dataset";
-import { bdjobsCategoriesFor, detectCvFields, detectJobField, FieldId } from "./fields";
+import { detectCvFields, detectJobField, FieldId } from "./fields";
 import { matchJob, Preferences } from "./matching";
 import { activeFields } from "./userFields";
 
@@ -92,8 +92,4 @@ describe("fields in the match score", () => {
     expect(outside.passesFilters).toBe(true);
     expect(outside.reasons.some((r) => !r.good && r.text.includes("not one of your fields"))).toBe(true);
   });
-});
-
-it("suggests bdjobs categories without repeats", () => {
-  expect(bdjobsCategoriesFor(["software", "data_ai"])).toEqual([8]);
 });

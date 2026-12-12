@@ -25,7 +25,7 @@ export type SeenJob = { externalId: string; unchanged: true };
 
 export type Collector = {
   label: string; // shown in the UI
-  // false = the platform only shows the newest postings (e.g. bdjobs' first page), so a posting
+  // false = the platform only shows the newest postings (e.g. only a first page), so a posting
   // missing from the list does NOT mean it was taken down. Default true.
   fullListing?: boolean;
   // Check this platform more often than COLLECT_INTERVAL_HOURS (e.g. a list that only shows the newest jobs).

@@ -17,7 +17,7 @@ import type { ExtractedJob } from "../types/extracted";
 import type { JobCategory, JobType } from "../types/job";
 import { COLLECTORS, CollectorName } from ".";
 import { CollectorError } from "./http";
-import { CollectedJob, isSeen } from "./types";
+import { CollectedJob, Collector, isSeen } from "./types";
 
 type Source = typeof jobSources.$inferSelect;
 
@@ -65,7 +65,7 @@ export function toExtracted(job: CollectedJob, source: Pick<Source, "name" | "de
       ? { value: typeFromText, foundBy: "text" }
       : { value: "Full-time", foundBy: "meta" };
 
-  // Category: internships are always "Internship"; otherwise what the platform tells us (bdjobs: Bank, NGO), else the source's default
+  // Category: internships are always "Internship"; otherwise what the platform tells us, else the source's default
   const category: JobCategory | undefined =
     jobType.value === "Internship" ? "Internship" : (job.categoryHint ?? source.defaultCategory ?? undefined);
   // Salary and deadline: stated by the platform -> trusted; otherwise searched in the text
@@ -126,7 +126,9 @@ export async function runSource(sourceId: number): Promise<RunSummary> {
   const summary: RunSummary = { ok: true, found: 0, added: 0, updated: 0, needsReview: 0, closed: 0, message: "" };
 
   try {
-    const collector = COLLECTORS[source.adapter as CollectorName];
+    const collector: Collector | undefined = COLLECTORS[source.adapter as CollectorName];
+    // e.g. an old bdjobs source: JobPulse no longer collects from there
+    if (!collector) throw new CollectorError("JobPulse no longer collects from this site.");
     // Postings we already have: the collector may skip re-downloading them
     const knownRows = await db
       .select({ externalId: jobSourceRecords.externalId })

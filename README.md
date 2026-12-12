@@ -96,7 +96,6 @@ A job's **category** says who the employer is (Government, Bank, NGO...). Its **
 - Every job gets a field from its title, or else its description. When neither is clear it gets none, and its score isn't touched.
 - Jobs in your fields score higher and are listed first. Other jobs are only lowered, never hidden, because a guess can be wrong.
 - Change the fields on *My profile* or *Preferences*: your own choice always wins and a new CV doesn't overwrite it. *Use the fields from my CV* switches back.
-- On *Sources*, the bdjobs.com categories for your fields are already ticked.
 - It's done by rules, so it's free and works without the AI service. The 40 labelled jobs of the RAG test set are used as a test (they were also used to write the rules, so that isn't an independent accuracy figure).
 
 ## Skill gap (http://localhost:3000/skills)
@@ -183,7 +182,7 @@ Free and private: no AI API, nothing leaves the computer.
 With a confirmed CV profile, every job gets `match.eligibility`: mandatory requirements read from the job text by rules (`backend/src/lib/eligibility.ts`) — age limit (checked on the circular's "as on" date, else the deadline), minimum education level, subject, CGPA (4.00 scale), years of experience — each checked against your profile.
 - `fail` blocks a match whatever the score; `unknown` (e.g. no date of birth, degree still in progress) is shown but doesn't block.
 - "preferred / is a plus / advantage" sentences are ignored; "fresh graduates may apply" removes the experience requirement.
-- **Experience is a big factor in the score.** Formats read: "At least 5 years", "2+ years", "1 to 2 years", "0-2 yrs", "৩ বছরের অভিজ্ঞতা", "6 months", and bdjobs' "Experience" heading with the years on the next line. If you have fewer years than the minimum, the whole score is cut: 1 year short ×0.6, 2 short ×0.35, 3–4 short ×0.15, 5+ short ×0.05. A job far below your level (more than 2 years over its maximum) gets ×0.9. Set your years on My profile (a CV that says "fresh graduate" with no jobs listed reads as 0).
+- **Experience is a big factor in the score.** Formats read: "At least 5 years", "2+ years", "1 to 2 years", "0-2 yrs", "৩ বছরের অভিজ্ঞতা", "6 months", and an "Experience" heading with the years on the next line. If you have fewer years than the minimum, the whole score is cut: 1 year short ×0.6, 2 short ×0.35, 3–4 short ×0.15, 5+ short ×0.05. A job far below your level (more than 2 years over its maximum) gets ×0.9. Set your years on My profile (a CV that says "fresh graduate" with no jobs listed reads as 0).
 - Always confirm in the original circular: this is read automatically.
 
 ### Automatic sources (web page: http://localhost:3000/sources)
@@ -202,7 +201,7 @@ API:
 - `POST /api/sources/:id/run` — check now
 - `PATCH /api/sources/:id` `{ enabled?, defaultCategory? }`
 
-**bdjobs.com** (added 2026-11-18, updated 2026-12-11): pick categories on the Sources page. JobPulse reads the data bdjobs embeds in its **public** newest-jobs page (`ng-state` JSON): the newest ~60 jobs (50 newest + 10 featured), each with deadline, location, experience, education, salary and a short context. Since Dec 2026 bdjobs' detail pages no longer embed the job, so jobs are built from this summary (open the original post for full requirements). 1 request per run, checked **hourly** (more often than other sources, since only the newest jobs are visible), cached 10 min. bdjobs jobs are never closed for "disappearing" — they expire by deadline. Checked before building: robots.txt allows these pages; the Terms call bdjobs "a public site with free access". Personal use only, links always go back to bdjobs.
+**bdjobs.com is not collected** (removed 2026-12-12): its robots.txt allows named search engines only and closes the whole site to every other bot. An earlier version of JobPulse read its newest-jobs page because only part of that file had been read. Collecting from it again needs written permission from bdjobs.
 
 **Sites checked and NOT collected automatically** (2026-12-11): nextjobz.com.bd (Terms forbid automated scraping without written permission), skill.jobs (Terms forbid aggregating or copying content), chakri.com (down), alljobs.teletalk.com.bd (needs written permission). You can still paste a single job link from these on "Add from link" — pages with schema.org `JobPosting` data (e.g. nextjobz) are read in full.
 

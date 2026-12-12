@@ -79,3 +79,7 @@ describe("toExtracted", () => {
     expect(e.category?.value).toBe("Internship");
   });
 });
+
+it("doesn't collect from bdjobs.com (its robots.txt closes the site to bots like ours)", () => {
+  expect(detectPlatform("https://bdjobs.com/h/jobs")).toBeNull();
+});

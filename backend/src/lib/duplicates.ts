@@ -1,4 +1,4 @@
-// Duplicate review: the same vacancy can arrive from two places (e.g. bdjobs and the company's
+// Duplicate review: the same vacancy can arrive from two places (e.g. a job site and the company's
 // own career page) with slightly different titles. JobPulse SUGGESTS pairs; the user decides.
 // Nothing is ever merged automatically (handoff rule: no silent merges).
 import { and, eq, inArray, sql } from "drizzle-orm";

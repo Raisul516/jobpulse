@@ -13,7 +13,6 @@ type FieldRule = {
   // CV skills that point to this field. 3 = clearly this work, 2 = often, 1 = a hint (shared tools like Docker)
   skills: Record<string, number>;
   study?: RegExp; // subject of a degree
-  bdjobs: number[]; // bdjobs.com category ids with this kind of work
 };
 
 // \b doesn't work next to Bangla letters, so Bangla words are written without it.
@@ -28,14 +27,12 @@ const RULES = {
     title: words("sqa|qa (?:engineer|analyst|tester|automation|intern)|software (?:test(?:er|ing)?|quality)[\\w ]*|test (?:automation )?engineer|automation tester"),
     text: wordsAll("test cases?|bug reports?|selenium|cypress|regression testing|manual testing"),
     skills: { Testing: 2 },
-    bdjobs: [8],
   },
   mobile: {
     label: "Mobile App Development",
     title: words("(?:android|ios|flutter|react native|mobile app(?:lication)?s?|kotlin|swift)(?: \\w+)? (?:developer|engineer|programmer|intern)|app developer"),
     text: wordsAll("android|ios app|flutter|kotlin|jetpack compose|swiftui|react native"),
     skills: { Android: 3, iOS: 3, Flutter: 3, "React Native": 3, Kotlin: 3, Swift: 3, Dart: 2, Firebase: 1 },
-    bdjobs: [8],
   },
   data_ai: {
     label: "AI, Machine Learning & Data",
@@ -49,7 +46,6 @@ const RULES = {
       "Data Analysis": 3, "Power BI": 3, Tableau: 3, R: 2, Python: 1, SQL: 1, "MS Excel": 1,
     },
     study: words("statistics|data science|artificial intelligence"),
-    bdjobs: [8],
   },
   it_infra: {
     label: "IT Support, Network & Cloud",
@@ -59,7 +55,6 @@ const RULES = {
     ),
     text: wordsAll("kubernetes|ccna|mikrotik|routers?|switches|firewall|active directory|troubleshoot(?:ing)?|terraform|ci/cd|servers?"),
     skills: { Kubernetes: 3, AWS: 2, Azure: 2, "Google Cloud": 2, Linux: 2, Docker: 1, "CI/CD": 1, Bash: 1 },
-    bdjobs: [8],
   },
   software: {
     label: "Software & Web Development",
@@ -76,7 +71,6 @@ const RULES = {
       PostgreSQL: 1, MySQL: 1, MongoDB: 1, "SQL Server": 1, Redis: 1, Git: 1, GitHub: 1, Docker: 1, "CI/CD": 1,
     },
     study: words("computer science|software engineering|cse|computer (?:and|&) engineering|information technology|computer engineering"),
-    bdjobs: [8],
   },
   design: {
     label: "Design & Creative",
@@ -84,7 +78,6 @@ const RULES = {
     text: wordsAll("photoshop|illustrator|figma|adobe premiere|after effects|wireframes?"),
     skills: { "Graphic Design": 3, Figma: 2 },
     study: words("fine arts|graphic design"),
-    bdjobs: [18],
   },
   healthcare: {
     label: "Medical & Pharmaceutical",
@@ -95,7 +88,6 @@ const RULES = {
     text: wordsAll("hospital|patients?|mbbs|pharma(?:cy|ceuticals?)?|bmdc|clinical"),
     skills: {},
     study: words("mbbs|bds|pharmacy|nursing|medicine|public health|microbiology"),
-    bdjobs: [11, 29],
   },
   teaching: {
     label: "Teaching & Research",
@@ -103,7 +95,6 @@ const RULES = {
     text: wordsAll("teaching|classroom|curriculum|students|lesson plans?"),
     skills: {},
     study: words("education|b\\.?ed|m\\.?ed"),
-    bdjobs: [4],
   },
   ngo: {
     label: "NGO & Development",
@@ -114,7 +105,6 @@ const RULES = {
     text: wordsAll("donors?|beneficiar(?:y|ies)|humanitarian|kobotoolbox|rohingya|community mobili[sz]ation|livelihoods?|microfinance"),
     skills: {},
     study: words("development studies|social (?:work|welfare|science)|sociology|anthropology"),
-    bdjobs: [12],
   },
   garments: {
     label: "Garments & Textile",
@@ -122,7 +112,6 @@ const RULES = {
     text: wordsAll("buyers?|garments?|fabrics?|knitwear|rmg|textiles?"),
     skills: {},
     study: words("textile[\\w ]*|apparel[\\w ]*|fashion[\\w ]*"),
-    bdjobs: [6],
   },
   marketing: {
     label: "Marketing, Content & Media",
@@ -130,14 +119,12 @@ const RULES = {
     text: wordsAll("seo|facebook ads?|google ads?|campaigns?|brand(?:ing)?|content (?:calendar|creation|writing)"),
     skills: { Marketing: 3, "Digital Marketing": 3, "Content Writing": 3 },
     study: words("marketing|journalism|media[\\w ]*|mass communication"),
-    bdjobs: [9, 10, 30],
   },
   customer: {
     label: "Customer Service",
     title: words("customer (?:service|support|care|relations?|success|experience)[\\w ]*|call cent(?:er|re)[\\w &]*|crm [\\w ]+|receptionist|front desk[\\w ]*|help ?desk[\\w ]*", "কল সেন্টার|কাস্টমার"),
     text: wordsAll("customers? (?:calls?|queries|complaints?)|call cent(?:er|re)|hotline"),
     skills: { "Customer Service": 3 },
-    bdjobs: [16],
   },
   banking: {
     label: "Banking",
@@ -145,7 +132,6 @@ const RULES = {
     text: wordsAll("branch(?: banking)?|loans?|core banking|deposits?|retail banking|sme banking"),
     skills: { Banking: 3, Finance: 1 },
     study: words("banking[\\w ]*"),
-    bdjobs: [2],
   },
   accounting: {
     label: "Accounting & Finance",
@@ -153,7 +139,6 @@ const RULES = {
     text: wordsAll("tally|vouchers?|ledgers?|balance sheet|reconciliations?|vat|financial statements?"),
     skills: { Accounting: 3, Tally: 3, Auditing: 3, Finance: 3, "MS Excel": 1 },
     study: words("accounting[\\w ]*|finance[\\w ]*|accountancy"),
-    bdjobs: [1],
   },
   supply_chain: {
     label: "Supply Chain & Logistics",
@@ -161,7 +146,6 @@ const RULES = {
     text: wordsAll("procurement|inventory|suppliers?|vendors?|warehouse|shipments?"),
     skills: { "Supply Chain": 3 },
     study: words("supply chain[\\w ]*|logistics"),
-    bdjobs: [],
   },
   hr_admin: {
     label: "HR, Admin & Office",
@@ -172,7 +156,6 @@ const RULES = {
     text: wordsAll("recruitment|payroll|attendance|employee relations|office management|filing"),
     skills: { "Human Resources": 3, "Data Entry": 3, "MS Office": 1, "MS Word": 1, "MS Excel": 1, "MS PowerPoint": 1 },
     study: words("human resources?[\\w ]*|public administration"),
-    bdjobs: [7],
   },
   engineering: {
     label: "Engineering (Civil, EEE, Mechanical)",
@@ -183,14 +166,12 @@ const RULES = {
     text: wordsAll("autocad|construction|substations?|generators?|plc|boilers?|site supervision|structural"),
     skills: { MATLAB: 1 },
     study: words("civil[\\w ]*|electrical[\\w ,&]*|mechanical[\\w ]*|eee|architecture|industrial (?:and|&) production[\\w ]*"),
-    bdjobs: [5],
   },
   sales: {
     label: "Sales & Business Development",
     title: words("sales[\\w ]*|business development[\\w ]*|territory [\\w ]+|key account[\\w ]*|area manager|showroom[\\w ]*|dealer[\\w ]*", "বিক্রয়|সেলস"),
     text: wordsAll("sales targets?|dealers?|distributors?|retailers?|territory"),
     skills: { Sales: 3 },
-    bdjobs: [9],
   },
 } satisfies Record<string, FieldRule>;
 
@@ -205,11 +186,6 @@ export const FIELDS: { id: FieldId; label: string }[] = entries
 
 export const isFieldId = (value: string): value is FieldId => Object.hasOwn(RULES, value);
 export const fieldLabel = (id: FieldId): string => RULES[id].label;
-
-// bdjobs.com category ids that carry jobs in these fields
-export const bdjobsCategoriesFor = (ids: FieldId[]): number[] => [
-  ...new Set(ids.flatMap((id) => (RULES[id] as FieldRule).bdjobs)),
-];
 
 // ---------- a job ----------
 

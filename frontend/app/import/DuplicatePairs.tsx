@@ -1,6 +1,6 @@
 "use client";
 
-// "Possible duplicate jobs": pairs that look like the same vacancy (e.g. found on bdjobs AND the
+// "Possible duplicate jobs": pairs that look like the same vacancy (e.g. found on a job site AND the
 // company's own site). You decide: keep one and merge the other into it, or say they're different.
 import { AlertTriangle, CopyCheck, ExternalLink, GitMerge, X } from "lucide-react";
 import Link from "next/link";
