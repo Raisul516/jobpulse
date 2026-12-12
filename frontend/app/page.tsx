@@ -338,9 +338,11 @@ function JobsPage() {
             {jobs.map((job) => (
               <JobCard key={job.id} job={job} onToggleSave={toggleSave} busy={busyJobId === job.id} />
             ))}
-            <p className="pt-2 text-center text-xs text-muted">
-              Jobs marked &quot;Demo listing&quot; are sample data, not real vacancies.
-            </p>
+            {jobs.some((job) => job.isDemo) ? (
+              <p className="pt-2 text-center text-xs text-muted">
+                Jobs marked &quot;Demo listing&quot; are sample data, not real vacancies.
+              </p>
+            ) : null}
           </div>
         ) : (
           <div className="card flex flex-col items-center gap-3 p-10 text-center">
