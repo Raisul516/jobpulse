@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import JobCard from "./components/JobCard";
 import { apiFetch } from "./lib/api";
+import { FieldsResponse, getFields } from "./lib/fields";
 import { saveJob, unsaveJob } from "./lib/saved";
 import { Job } from "./types/job";
 
@@ -59,7 +60,10 @@ function JobsPage() {
   const [location, setLocation] = useState(() => query.get("location") ?? "All");
   const [jobType, setJobType] = useState(() => query.get("jobType") ?? "All");
   const [category, setCategory] = useState(() => query.get("category") ?? "All");
-  const [sort, setSort] = useState(() => query.get("sort") ?? "newest");
+  const [field, setField] = useState(() => query.get("field") ?? "All"); // a field id, or "mine"
+  const [fields, setFields] = useState<FieldsResponse | null>(null);
+  // Best match first, so the jobs that suit you are on top. Without a CV or preferences it's the same as newest first.
+  const [sort, setSort] = useState(() => query.get("sort") ?? "best-match");
   const [matchesOnly, setMatchesOnly] = useState(() => query.get("matchesOnly") === "true");
   const [locations, setLocations] = useState<string[]>([]);
   const [debouncedSearch, setDebouncedSearch] = useState(search);
@@ -75,7 +79,8 @@ function JobsPage() {
   if (location !== "All") params.set("location", location);
   if (jobType !== "All") params.set("jobType", jobType);
   if (category !== "All") params.set("category", category);
-  if (sort !== "newest") params.set("sort", sort);
+  if (field !== "All") params.set("field", field);
+  params.set("sort", sort);
   if (matchesOnly) params.set("matchesOnly", "true");
   const requestPath = `/api/jobs?${params.toString()}`;
   const requestKey = `${requestPath}#${reloadKey}`; // reloadKey forces a retry with the same URL
@@ -94,6 +99,13 @@ function JobsPage() {
       .then((body: { locations: string[] }) => setLocations(body.locations))
       .catch(() => setLocations([]));
   }, [reloadKey]);
+
+  // Career fields, for the menu and the "Suggested for you" chips. The page works without them.
+  useEffect(() => {
+    getFields()
+      .then(setFields)
+      .catch(() => setFields(null));
+  }, []);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 300);
@@ -152,13 +164,16 @@ function JobsPage() {
     setLocation("All");
     setJobType("All");
     setCategory("All");
+    setField("All");
     setMatchesOnly(false);
   }
 
   const showInitialLoading = loading && jobs.length === 0 && !error;
   const matchCount = jobs.filter((j) => j.match?.isMatch).length;
   const eligibleCount = jobs.filter((j) => j.match?.eligibility?.status === "pass").length;
-  const filtersActive = search || location !== "All" || jobType !== "All" || category !== "All" || matchesOnly;
+  const filtersActive = search || location !== "All" || jobType !== "All" || category !== "All" || field !== "All" || matchesOnly;
+  // in the order of "active": strongest in your CV first
+  const myFields = fields?.active.flatMap((id) => fields.all.find((f) => f.id === id) ?? []) ?? [];
 
   return (
     <main className="page">
@@ -185,6 +200,36 @@ function JobsPage() {
         </div>
       ) : null}
 
+      {myFields.length ? (
+        <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Suggested for you">
+          <span className="text-sm font-medium">{fields?.chosen ? "Your fields:" : "Suggested from your CV:"}</span>
+          {myFields.length > 1 ? (
+            <button
+              type="button"
+              aria-pressed={field === "mine"}
+              onClick={() => setField(field === "mine" ? "All" : "mine")}
+              className={`chip ${field === "mine" ? "chip-active" : ""}`}
+            >
+              All of them
+            </button>
+          ) : null}
+          {myFields.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={field === f.id}
+              onClick={() => setField(field === f.id ? "All" : f.id)}
+              className={`chip ${field === f.id ? "chip-active" : ""}`}
+            >
+              {f.label}
+            </button>
+          ))}
+          <Link href="/preferences" className="link text-sm">
+            Change
+          </Link>
+        </div>
+      ) : null}
+
       <div className="card mb-6 space-y-3 p-4">
         <div className="relative">
           <Search size={18} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" aria-hidden />
@@ -198,12 +243,22 @@ function JobsPage() {
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <select value={location} onChange={(e) => setLocation(e.target.value)} aria-label="Location" className="input">
             <option value="All">All locations</option>
             {locations.map((place) => (
               <option key={place} value={place}>
                 {place}
+              </option>
+            ))}
+          </select>
+
+          <select value={field} onChange={(e) => setField(e.target.value)} aria-label="Career field" className="input">
+            <option value="All">All career fields</option>
+            {myFields.length ? <option value="mine">My fields</option> : null}
+            {fields?.all.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.label}
               </option>
             ))}
           </select>

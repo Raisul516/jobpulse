@@ -3,6 +3,7 @@
 // "Preferences": what kind of job you want. Used for the match score on every job
 // and (next step) for deciding which new jobs to send to your phone.
 import { FormEvent, useEffect, useState } from "react";
+import CareerFields from "../components/CareerFields";
 import NotificationSettings from "../components/NotificationSettings";
 import { api, ApiError, FieldError } from "../lib/api";
 import { JobCategory, JobType } from "../types/job";
@@ -113,6 +114,9 @@ export default function PreferencesPage() {
       <div className="mb-6">
         <NotificationSettings />
       </div>
+      <div className="mb-6">
+        <CareerFields />
+      </div>
 
       <form onSubmit={save} className="space-y-6">
         <section className="space-y-2">
@@ -143,7 +147,7 @@ export default function PreferencesPage() {
         </section>
 
         <fieldset className="space-y-2">
-          <legend className="font-medium">Categories</legend>
+          <legend className="font-medium">Employer categories</legend>
           <div className="flex flex-wrap gap-2">
             {CATEGORIES.map((c) => (
               <button

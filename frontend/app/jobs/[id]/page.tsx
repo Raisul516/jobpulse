@@ -153,6 +153,7 @@ function JobDetail({ params }: { params: Promise<{ id: string }> }) {
           </span>
           <span className="flex items-center gap-1.5">
             <Tag size={15} aria-hidden /> {job.jobType} · {job.category}
+            {job.field ? ` · ${job.field.label}` : ""}
           </span>
           <span className="flex items-center gap-1.5">
             <Banknote size={15} aria-hidden /> {formatSalary(job.salaryMin, job.salaryMax)}

@@ -12,6 +12,9 @@ import { COLLECTORS, detectPlatform } from "../collectors";
 import { CollectorError } from "../collectors/http";
 import { bdjobsList } from "../collectors/bdjobs";
 import { runSource } from "../collectors/run";
+import { currentUserId } from "../lib/currentUser";
+import { bdjobsCategoriesFor } from "../lib/fields";
+import { fieldsFor } from "../lib/userFields";
 import { CollectedJob, isSeen } from "../collectors/types";
 import { JOB_CATEGORIES } from "../types/job";
 
@@ -70,10 +73,11 @@ sourcesRouter.get("/", async (_req, res) => {
 sourcesRouter.get("/bdjobs/categories", async (_req, res) => {
   try {
     const { categories, items } = await bdjobsList();
+    const suggested = new Set(bdjobsCategoriesFor((await fieldsFor(await currentUserId())).active));
     const newest = new Map<number, number>();
     for (const item of items) newest.set(Number(item.Cat_id), (newest.get(Number(item.Cat_id)) ?? 0) + 1);
     // how many of the 50 newest jobs are in each category, as a hint of how busy it is
-    res.json({ categories: categories.map((c) => ({ ...c, newestCount: newest.get(c.id) ?? 0 })) });
+    res.json({ categories: categories.map((c) => ({ ...c, newestCount: newest.get(c.id) ?? 0, suggested: suggested.has(c.id) })) });
   } catch (err) {
     if (err instanceof CollectorError) {
       res.status(502).json({ error: err.message });

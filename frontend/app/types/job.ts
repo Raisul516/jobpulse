@@ -17,6 +17,7 @@ export type Job = {
   status: "open" | "expired" | "closed";
   isDemo: boolean;
   savedStatus: "saved" | "applied" | "interview" | "offer" | "rejected" | null; // null = not saved
+  field?: { id: string; label: string } | null; // career field read from the job's text; null = not clear
   match?: MatchResult | null; // null until you set your preferences
 };
 

@@ -40,6 +40,7 @@ export async function getProfileForMatching(userId: number) {
       dateOfBirth: userProfiles.dateOfBirth,
       education: userProfiles.education,
       experienceYears: userProfiles.experienceYears,
+      summary: userProfiles.summary,
     })
     .from(userProfiles)
     .where(eq(userProfiles.userId, userId));

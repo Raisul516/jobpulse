@@ -284,6 +284,8 @@ export const userPreferences = pgTable("user_preferences", {
   categories: jobCategoryEnum("categories").array().notNull().default(sql`'{}'::job_category[]`),
   jobTypes: jobTypeEnum("job_types").array().notNull().default(sql`'{}'::job_type[]`),
   locations: text("locations").array().notNull().default(sql`'{}'::text[]`),
+  // Career fields you chose yourself (ids from lib/fields.ts). null = use the ones found in your CV.
+  fields: text("fields").array(),
   minSalary: integer("min_salary"), // BDT/month; jobs that don't state a salary are NOT excluded
   matchThreshold: integer("match_threshold").notNull().default(70), // % needed to count as a match / notify
   notifyEnabled: boolean("notify_enabled").notNull().default(true),

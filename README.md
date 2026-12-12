@@ -90,6 +90,15 @@ JobPulse uses RAG (Retrieval-Augmented Generation): the backend **finds** the ri
 
 Bangla and Banglish questions improved most (nDCG vs vector only: Banglish 51.6 → 91.3, Bangla 54.9 → 86.9). Adding the English words to the embedded text as well did not help overall, so it isn't used.
 
+## Career fields
+A job's **category** says who the employer is (Government, Bank, NGO...). Its **career field** says what the work is (software, accounting, teaching...; 18 fields in `backend/src/lib/fields.ts`).
+- When you confirm your CV, JobPulse finds your fields from your skills, degree and summary, and shows why ("because your CV has PyTorch, BERT...").
+- Every job gets a field from its title, or else its description. When neither is clear it gets none, and its score isn't touched.
+- Jobs in your fields score higher and are listed first. Other jobs are only lowered, never hidden, because a guess can be wrong.
+- Change the fields on *My profile* or *Preferences*: your own choice always wins and a new CV doesn't overwrite it. *Use the fields from my CV* switches back.
+- On *Sources*, the bdjobs.com categories for your fields are already ticked.
+- It's done by rules, so it's free and works without the AI service. The 40 labelled jobs of the RAG test set are used as a test (they were also used to write the rules, so that isn't an independent accuracy figure).
+
 ## Skill gap (http://localhost:3000/skills)
 
 Which skills do the jobs that suit you ask for, and which are missing from your CV?
@@ -128,6 +137,8 @@ The same tests run on GitHub CI (job "End-to-end").
 - `GET /api/health` (open; every other `/api` route needs you to be logged in)
 - `GET /api/auth/status`, `POST /api/auth/setup`, `POST /api/auth/login`, `POST /api/auth/logout`
 - `GET /api/jobs?search=&location=&jobType=&category=&sort=` — `sort`: `newest`, `deadline`, `salary-high`, `salary-low`. Expired jobs are hidden.
+- `&field=` — a career field id, or `mine` for all of yours
+- `GET /api/fields` → `{ all, detected, chosen, active }`, `PUT /api/fields` `{ fields: string[] | null }` (null = follow the CV)
 - `GET /api/jobs/locations`
 - `GET /api/jobs/similar?title=&company=` — open jobs that may be the same vacancy
 - `GET /api/jobs/:id`

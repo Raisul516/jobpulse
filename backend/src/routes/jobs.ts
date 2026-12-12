@@ -6,6 +6,7 @@ import { extractRequirements } from "../lib/eligibility";
 import { currentUserId } from "../lib/currentUser";
 import { findPossibleDuplicates } from "../lib/importQueries";
 import { findJobById, findJobs, findLocations } from "../lib/jobQueries";
+import { isFieldId } from "../lib/fields";
 import { addMatches } from "../lib/matchForUser";
 import { JOB_CATEGORIES, JOB_TYPES, JobCategory, JobSort, JobType, SORTS } from "../types/job";
 
@@ -24,10 +25,12 @@ function optional(value: unknown): string {
   return text === "All" ? "" : text;
 }
 
-// GET /api/jobs?search=&location=&jobType=&category=&sort=&matchesOnly=true
+// GET /api/jobs?search=&location=&jobType=&category=&field=&sort=&matchesOnly=true
+//   field = a career field id (GET /api/fields), or "mine" for all of yours
 jobsRouter.get("/", async (req, res) => {
   const jobType = optional(req.query.jobType);
   const category = optional(req.query.category);
+  const field = optional(req.query.field);
   const sort = optional(req.query.sort) || "newest";
 
   if (jobType && !JOB_TYPES.includes(jobType as JobType)) {
@@ -36,6 +39,10 @@ jobsRouter.get("/", async (req, res) => {
   }
   if (category && !JOB_CATEGORIES.includes(category as JobCategory)) {
     res.status(400).json({ error: "Invalid category" });
+    return;
+  }
+  if (field && field !== "mine" && !isFieldId(field)) {
+    res.status(400).json({ error: "Invalid field" });
     return;
   }
   if (!SORTS.includes(sort as JobSort)) {
@@ -58,6 +65,11 @@ jobsRouter.get("/", async (req, res) => {
   // Add "how well does this match me?" to every job (see lib/matchForUser.ts)
   const matched = await addMatches(userId, jobs);
   let result = matched.jobs;
+
+  // The field is worked out from the job's text, not stored, so it's filtered here and not in the database.
+  // "mine" with no fields known yet = no filter
+  const wanted: string[] = field === "mine" ? matched.myFields : field ? [field] : [];
+  if (wanted.length) result = result.filter((job) => job.field && wanted.includes(job.field.id));
 
   if (firstString(req.query.matchesOnly) === "true" && matched.hasPreferences) {
     result = result.filter((job) => job.match?.isMatch);

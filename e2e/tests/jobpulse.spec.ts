@@ -55,6 +55,27 @@ test("filter jobs by category and search", async () => {
   await expect(page.getByRole("link", { name: "Backend Developer" })).toHaveCount(0);
 });
 
+test("career fields: choose one, it suggests and filters jobs", async () => {
+  await page.goto("/preferences");
+  const section = page.getByRole("region", { name: "Your career fields" });
+  await expect(section.getByText("From your CV", { exact: true })).toBeVisible();
+  await section.getByRole("button", { name: "Software & Web Development" }).click();
+  await expect(section.getByText("Chosen by you")).toBeVisible();
+
+  await page.goto("/");
+  await page.getByRole("group", { name: "Suggested for you" }).getByRole("button", { name: "Software & Web Development" }).click();
+  await expect(page.getByRole("link", { name: "Frontend Developer" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Senior Officer (IT)" })).toHaveCount(0);
+
+  // back to following the CV (there is none in this test), so nothing is suggested any more
+  await page.goto("/preferences");
+  await section.getByRole("button", { name: "Use the fields from my CV" }).click();
+  await expect(section.getByText("From your CV", { exact: true })).toBeVisible();
+
+  await page.goto("/");
+  await expect(page.getByRole("group", { name: "Suggested for you" })).toHaveCount(0);
+});
+
 test("open a job, AI explanation fails politely, save it", async () => {
   await page.getByRole("link", { name: "Python Developer Intern" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Python Developer Intern" })).toBeVisible();

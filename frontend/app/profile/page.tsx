@@ -3,6 +3,7 @@
 // "My profile": upload your CV, check what JobPulse read from it, and confirm.
 // Nothing from the CV is used for matching until you press "Confirm profile".
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
+import CareerFields from "../components/CareerFields";
 import { api, ApiError, apiFetch, FieldError } from "../lib/api";
 
 type Level = "PhD" | "Masters" | "Bachelor" | "Diploma" | "HSC" | "SSC";
@@ -160,7 +161,7 @@ export default function ProfilePage() {
       setMessage(
         body.embeddingError
           ? { text: `Profile saved, but CV similarity isn't available yet: ${body.embeddingError}`, kind: "warn" }
-          : { text: "Profile confirmed. Every job now shows how well it matches your CV.", kind: "ok" }
+          : { text: "Profile confirmed. Every job now shows how well it matches your CV, and your career fields are below.", kind: "ok" }
       );
     } catch (err) {
       if (err instanceof ApiError) {
@@ -243,6 +244,9 @@ export default function ProfilePage() {
       ) : profile ? (
         <p className="text-sm text-emerald-600 dark:text-emerald-400">✓ Confirmed {formatDate(profile.confirmedAt)}{profile.hasEmbedding ? "" : " (CV similarity not computed yet)"}</p>
       ) : null}
+
+      {/* the key reloads it after every confirmation, because new skills can mean new fields */}
+      {profile && !isDraft ? <CareerFields key={profile.confirmedAt} /> : null}
 
       <form onSubmit={confirm} className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">

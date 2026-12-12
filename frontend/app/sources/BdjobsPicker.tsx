@@ -8,7 +8,7 @@ import { useState } from "react";
 import { api, ApiError } from "../lib/api";
 import { JobCategory } from "../types/job";
 
-type BdCategory = { id: number; name: string; newestCount: number };
+type BdCategory = { id: number; name: string; newestCount: number; suggested: boolean };
 
 type Props = {
   onAdded: (source: unknown, message: { text: string; kind: "ok" | "warn" | "error" }) => void;
@@ -32,7 +32,9 @@ export default function BdjobsPicker({ onAdded }: Props) {
     setError("");
     try {
       const body = await api<{ categories: BdCategory[] }>("/api/sources/bdjobs/categories");
-      setCategories(body.categories);
+      // the ones for your career fields come first and are already ticked
+      setCategories([...body.categories].sort((a, b) => Number(b.suggested) - Number(a.suggested)));
+      setSelected(body.categories.filter((c) => c.suggested).map((c) => c.id));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load bdjobs categories.");
     } finally {
@@ -90,6 +92,10 @@ export default function BdjobsPicker({ onAdded }: Props) {
             <p className="flex items-center gap-2 text-sm text-muted">
               <Loader2 size={16} className="animate-spin" aria-hidden /> Loading categories from bdjobs.com…
             </p>
+          ) : null}
+
+          {categories?.some((c) => c.suggested) ? (
+            <p className="text-sm">Already ticked: the categories for your career fields. Change them as you like.</p>
           ) : null}
 
           {categories ? (

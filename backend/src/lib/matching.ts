@@ -61,6 +61,13 @@ export type CvSignals = {
   experience?: ExperienceSignal;
 };
 
+// Is the job in one of your career fields? (lib/userFields.ts; left out when the job's field isn't clear)
+export type FieldSignal = {
+  label: string; // the job's field
+  inYours: boolean;
+  fromCv: boolean; // true = found in your CV, false = you chose it
+};
+
 // What the job asks (read from its text) and what you have (My profile).
 export type ExperienceSignal = {
   min?: number;
@@ -107,7 +114,7 @@ function experienceFit(e: ExperienceSignal | undefined): { factor: number; reaso
   return { factor: 1, reason: { text: `Experience fits: needs ${asked}, you have ${years(e.yours)}`, good: true } };
 }
 
-export function matchJob(job: MatchableJob, prefs: Preferences, cv?: CvSignals): MatchResult {
+export function matchJob(job: MatchableJob, prefs: Preferences, cv?: CvSignals, field?: FieldSignal): MatchResult {
   const reasons: MatchResult["reasons"] = [];
   let passesFilters = true;
   const fail = (text: string) => {
@@ -139,7 +146,7 @@ export function matchJob(job: MatchableJob, prefs: Preferences, cv?: CvSignals):
   }
 
   // ---------- 2. relevance score ----------
-  // Up to three parts, each 0–100, combined as a weighted average of the parts that are available.
+  // Up to four parts, each 0–100, combined as a weighted average of the parts that are available.
   const parts: { score: number; weight: number }[] = [];
 
   // a) your keywords
@@ -182,11 +189,21 @@ export function matchJob(job: MatchableJob, prefs: Preferences, cv?: CvSignals):
     );
   }
 
+  // d) the kind of work. Another field lowers the score but never hides the job: the guess can be wrong.
+  if (field) {
+    parts.push({ score: field.inYours ? 100 : 0, weight: WEIGHTS.field });
+    reasons.push(
+      field.inYours
+        ? { text: `${field.label}: ${field.fromCv ? "fits your CV" : "a field you chose"}`, good: true }
+        : { text: `${field.label} is not one of your fields`, good: false }
+    );
+  }
+
   // Nothing to score by (no keywords, no CV): everything that passes your filters counts.
   const totalWeight = parts.reduce((sum, p) => sum + p.weight, 0);
   const baseScore = totalWeight ? parts.reduce((sum, p) => sum + p.score * p.weight, 0) / totalWeight : 100;
 
-  // d) experience: not one more part of the average, but a cut of the whole score when you're short
+  // e) experience: not one more part of the average, but a cut of the whole score when you're short
   const experience = experienceFit(cv?.experience);
   if (experience.reason) reasons.push(experience.reason);
   const score = roundHalfUp(baseScore * experience.factor);
@@ -208,7 +225,7 @@ export function matchJob(job: MatchableJob, prefs: Preferences, cv?: CvSignals):
 // Decimal maths in computers is slightly off (87.5 can come out as 87.4999…); the tiny nudge makes .5 round up as expected.
 const roundHalfUp = (n: number) => Math.round(n + 1e-9);
 
-export const WEIGHTS = { keywords: 0.4, cvSimilarity: 0.35, cvSkills: 0.25 };
+export const WEIGHTS = { keywords: 0.4, cvSimilarity: 0.35, cvSkills: 0.25, field: 0.3 };
 
 // Cosine similarity from the embedding model -> 0–100.
 // With this model, unrelated jobs land around 0.2–0.3. A real job page that fits well scores

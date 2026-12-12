@@ -153,10 +153,39 @@ export function listItemToJob(item: BdjobsListItem): CollectedJob {
   };
 }
 
+// Some page loads come without the category list (seen 12 Dec 2026). Then the picker shows these: the main
+// ids, checked against the jobs listed under them that day. A list sent by bdjobs always wins.
+const KNOWN_CATEGORIES: BdjobsCategory[] = [
+  { id: 1, name: "Accounting/Finance" },
+  { id: 2, name: "Bank/Non-Bank Fin. Institution" },
+  { id: 16, name: "Customer Service/Call Centre" },
+  { id: 18, name: "Design/Creative" },
+  { id: 30, name: "E-commerce/ Digital Marketing" },
+  { id: 4, name: "Education/Training" },
+  { id: 5, name: "Engineer/Architect" },
+  { id: 6, name: "Garments/ Textile" },
+  { id: 7, name: "General Management/Admin" },
+  { id: 8, name: "IT/Telecommunication" },
+  { id: 9, name: "Marketing/Sales" },
+  { id: 10, name: "Media/Advertisement/Event Mgt." },
+  { id: 11, name: "Healthcare/Medical" },
+  { id: 12, name: "NGO/Development" },
+  { id: 29, name: "Pharmaceutical" },
+];
+
+const RETRY_AFTER_MS = 3_000;
+
 export async function bdjobsList() {
   if (listCache && Date.now() - listCache.at < LIST_CACHE_MS) return listCache;
-  const { items, categories } = readList(await getPage(`${BASE}/h/jobs`));
-  listCache = { at: Date.now(), items, categories };
+  let list: ReturnType<typeof readList>;
+  try {
+    list = readList(await getPage(`${BASE}/h/jobs`));
+  } catch {
+    // Now and then bdjobs sends the page without its job list; the next request has it. One retry, no more.
+    await new Promise((done) => setTimeout(done, RETRY_AFTER_MS));
+    list = readList(await getPage(`${BASE}/h/jobs`));
+  }
+  listCache = { at: Date.now(), items: list.items, categories: list.categories.length ? list.categories : KNOWN_CATEGORIES };
   return listCache;
 }
 
