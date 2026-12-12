@@ -191,7 +191,13 @@ JobPulse checks company career pages on **SmartRecruiters, Greenhouse, Lever, Wo
 
 How to find a company's platform: open its careers page and click a job or "Apply" — the link shows it, e.g. `apply.workable.com/acme`, `jobs.ashbyhq.com/acme`, `acme.recruitee.com`, `jobs.lever.co/acme`, `boards.greenhouse.io/acme`, `jobs.smartrecruiters.com/Acme`. Paste that link on the Sources page. (Recruitee companies on their own domain, e.g. careers.acme.com, can't be detected; use the `acme.recruitee.com` address.) Salaries are only stored when given in BDT per month.
 
-- Complete new jobs with nothing similar already saved are added automatically.
+**Remote jobs from Himalayas:** the *Add remote jobs* button adds entry-level jobs and internships that someone living in Bangladesh can apply to (about 80), through the [Himalayas API](https://himalayas.app/docs/remote-jobs-api). Its [terms](https://himalayas.app/terms#api) allow this: apply links go to Himalayas unchanged, Himalayas is named on every job, the jobs aren't passed on, and they're closed when they leave the list.
+
+Two rules keep the list useful:
+- **Skip jobs abroad** (on by default, per source): keeps jobs in Bangladesh and remote jobs that aren't tied to another place.
+- Postings **over a year old** are skipped, and saved ones are closed. Some companies never take them down.
+
+- Complete new jobs with nothing similar already saved are added automatically. Within one company's own list only the same title counts as similar.
 - Jobs with missing details or that look like an existing job wait in the review list (`/import`), with the reason.
 - Changed postings are updated; postings removed from the company site close the job (unless another source still lists it).
 
@@ -199,7 +205,7 @@ API:
 - `GET /api/sources`
 - `POST /api/sources` `{ url, category }` — paste any careers-page or job link from a supported platform
 - `POST /api/sources/:id/run` — check now
-- `PATCH /api/sources/:id` `{ enabled?, defaultCategory? }`
+- `PATCH /api/sources/:id` `{ enabled?, bangladeshOnly?, defaultCategory? }`
 
 **bdjobs.com is not collected** (removed 2026-12-12): its robots.txt allows named search engines only and closes the whole site to every other bot. An earlier version of JobPulse read its newest-jobs page because only part of that file had been read. Collecting from it again needs written permission from bdjobs.
 

@@ -120,6 +120,13 @@
       "when": 1797070156055,
       "tag": "0016_disable_bdjobs",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797074476708,
+      "tag": "0017_himalayas_and_bangladesh_only",
+      "breakpoints": true
     }
   ]
 }

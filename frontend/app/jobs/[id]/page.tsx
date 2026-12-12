@@ -163,7 +163,7 @@ function JobDetail({ params }: { params: Promise<{ id: string }> }) {
         <div className="flex flex-wrap gap-2">
           {job.applyUrl ? (
             <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
-              Apply / view original <ExternalLink size={16} aria-hidden />
+              {job.applyUrl.startsWith("https://himalayas.app/") ? "View on Himalayas" : "Apply / view original"} <ExternalLink size={16} aria-hidden />
             </a>
           ) : null}
           {advanced ? (

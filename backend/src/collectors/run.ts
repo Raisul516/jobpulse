@@ -17,6 +17,7 @@ import type { ExtractedJob } from "../types/extracted";
 import type { JobCategory, JobType } from "../types/job";
 import { COLLECTORS, CollectorName } from ".";
 import { CollectorError } from "./http";
+import { fitsBangladesh, isTooOld } from "./keep";
 import { CollectedJob, Collector, isSeen } from "./types";
 
 type Source = typeof jobSources.$inferSelect;
@@ -69,7 +70,7 @@ export function toExtracted(job: CollectedJob, source: Pick<Source, "name" | "de
   const category: JobCategory | undefined =
     jobType.value === "Internship" ? "Internship" : (job.categoryHint ?? source.defaultCategory ?? undefined);
   // Salary and deadline: stated by the platform -> trusted; otherwise searched in the text
-  const textSalary = job.salaryMin || job.salaryMax ? undefined : findSalaryInText(job.descriptionText);
+  const textSalary = job.salaryMin || job.salaryMax || job.payNotInBdt ? undefined : findSalaryInText(job.descriptionText);
   const textDeadline = job.deadline ? undefined : findDeadlineInText(job.descriptionText);
   // Source names look like "Acme Ltd (Lever)"; the company is the part before the platform.
   const companyFromSource = source.name.replace(/\s*\([^)]*\)\s*$/, "");
@@ -136,7 +137,12 @@ export async function runSource(sourceId: number): Promise<RunSummary> {
       .where(and(eq(jobSourceRecords.sourceId, source.id), sql`${jobSourceRecords.externalId} IS NOT NULL`));
     const known = new Set(knownRows.map((r) => r.externalId!));
 
-    const collected = await collector.fetchJobs(source.externalKey, known);
+    const listed = await collector.fetchJobs(source.externalKey, known);
+    // A posting that doesn't pass is treated as not listed, so a saved one that became too old gets closed.
+    const collected = listed.filter(
+      (job) => isSeen(job) || (!isTooOld(job.postedAt) && (!source.bangladeshOnly || fitsBangladesh(job)))
+    );
+    const skipped = listed.length - collected.length;
     summary.found = collected.length;
 
     for (const job of collected) {
@@ -156,7 +162,8 @@ export async function runSource(sourceId: number): Promise<RunSummary> {
 
     summary.message =
       `Found ${summary.found}: ${summary.added} new, ${summary.updated} updated, ` +
-      `${summary.needsReview} need review, ${summary.closed} closed`;
+      `${summary.needsReview} need review, ${summary.closed} closed` +
+      (skipped ? ` (${skipped} skipped: ${source.bangladeshOnly ? "abroad or over a year old" : "over a year old"})` : "");
   } catch (err) {
     summary.ok = false;
     summary.message = err instanceof CollectorError ? err.message : "Unexpected error while collecting (see server log)";
@@ -234,7 +241,7 @@ async function syncOne(source: Source, job: CollectedJob, seenAt: Date, summary:
 
   // ----- new posting -----
   const missing = REQUIRED.filter((k) => !extracted[k]);
-  const duplicates = missing.length === 0 ? await findPossibleDuplicates(extracted.title!.value, extracted.company!.value) : [];
+  const duplicates = missing.length === 0 ? await findPossibleDuplicates(extracted.title!.value, extracted.company!.value, source.id) : [];
 
   if (missing.length === 0 && duplicates.length === 0) {
     await db.transaction(async (tx) => {

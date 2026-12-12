@@ -16,6 +16,7 @@ export type CollectedJob = {
   deadline?: string; // "YYYY-MM-DD"
   salaryMin?: number; // BDT per month
   salaryMax?: number;
+  payNotInBdt?: boolean; // pay in the text is in another currency: don't read it as taka
   categoryHint?: "Government" | "Private" | "Bank" | "NGO" | "Internship";
 };
 
@@ -25,6 +26,8 @@ export type SeenJob = { externalId: string; unchanged: true };
 
 export type Collector = {
   label: string; // shown in the UI
+  // Set for a job board with many companies: the name of the source itself
+  sourceName?: string;
   // false = the platform only shows the newest postings (e.g. only a first page), so a posting
   // missing from the list does NOT mean it was taken down. Default true.
   fullListing?: boolean;

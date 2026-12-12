@@ -14,6 +14,7 @@ type Source = {
   baseUrl: string | null;
   defaultCategory: JobCategory | null;
   enabled: boolean;
+  bangladeshOnly: boolean;
   lastRunAt: string | null;
   lastRunOk: boolean | null;
   lastRunMessage: string | null;
@@ -55,8 +56,12 @@ export default function SourcesPage() {
     setSources((old) => old?.map((s) => (s.id === source.id ? source : s)) ?? null);
   }
 
-  async function add(event: FormEvent) {
+  function add(event: FormEvent) {
     event.preventDefault();
+    void addSource(url, category);
+  }
+
+  async function addSource(url: string, category: JobCategory) {
     setAdding(true);
     setMessage(null);
     try {
@@ -95,7 +100,7 @@ export default function SourcesPage() {
     }
   }
 
-  async function update(source: Source, changes: { enabled?: boolean; defaultCategory?: JobCategory }) {
+  async function update(source: Source, changes: { enabled?: boolean; bangladeshOnly?: boolean; defaultCategory?: JobCategory }) {
     setBusyId(source.id);
     try {
       const body = await api<{ source: Source }>(`/api/sources/${source.id}`, { method: "PATCH", body: changes });
@@ -118,7 +123,7 @@ export default function SourcesPage() {
       <div>
         <h1 className="page-title">Sources</h1>
         <p className="page-sub">
-          Company career pages JobPulse checks automatically every 3 hours. New jobs are added to the{" "}
+          Career pages and job boards JobPulse checks automatically every 3 hours. New jobs are added to the{" "}
           <Link href="/" className="link">
             job list
           </Link>
@@ -129,6 +134,29 @@ export default function SourcesPage() {
           .
         </p>
       </div>
+
+      {sources && !sources.some((s) => s.adapter === "himalayas") ? (
+        <section className="card p-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-64">
+            <h2 className="font-semibold">Remote jobs you can do from Bangladesh</h2>
+            <p className="text-sm text-muted">
+              Entry-level jobs and internships from{" "}
+              <a href="https://himalayas.app" target="_blank" rel="noopener noreferrer" className="link">
+                Himalayas
+              </a>
+              , a job board for remote work. Only jobs open to people living in Bangladesh.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={adding}
+            onClick={() => addSource("https://himalayas.app/jobs", "Private")}
+            className="btn btn-secondary"
+          >
+            {adding ? "Checking…" : "Add remote jobs"}
+          </button>
+        </section>
+      ) : null}
 
       <form onSubmit={add} className="card p-5 space-y-3">
         <h2 className="font-semibold">Add a company career page</h2>
@@ -224,6 +252,17 @@ export default function SourcesPage() {
                 />
                 Check automatically
               </label>
+              {s.adapter === "himalayas" ? null : (
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={s.bangladeshOnly}
+                    disabled={busyId === s.id}
+                    onChange={(e) => update(s, { bangladeshOnly: e.target.checked })}
+                  />
+                  Skip jobs abroad
+                </label>
+              )}
             </div>
           </li>
         ))}

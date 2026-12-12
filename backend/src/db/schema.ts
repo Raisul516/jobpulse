@@ -134,7 +134,7 @@ export const jobs = pgTable(
 
 // How JobPulse reads a source. "manual" = links the user pastes; the others are
 // recruitment platforms with a public job API that companies use for their career pages.
-export const sourceAdapterEnum = pgEnum("source_adapter", ["manual", "smartrecruiters", "greenhouse", "lever", "bdjobs", "workable", "ashby", "recruitee"]);
+export const sourceAdapterEnum = pgEnum("source_adapter", ["manual", "smartrecruiters", "greenhouse", "lever", "bdjobs", "workable", "ashby", "recruitee", "himalayas"]);
 
 // A website or platform that jobs come from.
 export const jobSources = pgTable(
@@ -150,6 +150,8 @@ export const jobSources = pgTable(
     // Category for jobs from this source (a bank's career page -> "Bank")
     defaultCategory: jobCategoryEnum("default_category"),
     enabled: boolean("enabled").notNull().default(true),
+    // Skip jobs abroad (remote jobs you can do from Bangladesh are kept)
+    bangladeshOnly: boolean("bangladesh_only").notNull().default(true),
     lastRunAt: timestamp("last_run_at", { withTimezone: true }),
     lastRunOk: boolean("last_run_ok"),
     lastRunMessage: text("last_run_message"),

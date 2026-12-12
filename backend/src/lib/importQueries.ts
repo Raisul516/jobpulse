@@ -131,10 +131,21 @@ export async function findImportById(id: number): Promise<ImportRecord | undefin
 }
 
 // Existing open jobs that look like the same vacancy. The USER decides; we never merge automatically.
-export async function findPossibleDuplicates(title?: string, company?: string): Promise<PossibleDuplicate[]> {
+export async function findPossibleDuplicates(
+  title?: string,
+  company?: string,
+  sourceId?: number // the source this posting comes from, when it was collected automatically
+): Promise<PossibleDuplicate[]> {
   if (!title || !company) return [];
   const titleScore = sql<number>`similarity(${jobs.title}, ${title})`;
   const companyScore = sql<number>`similarity(${jobs.company}, ${company})`;
+
+  // One company's own list has different vacancies with similar names ("Software Engineer (Golang)" and
+  // "(Frontend)"). Within the same source only the same title counts.
+  const otherVacancy = sourceId
+    ? sql`lower(${jobs.title}) <> lower(${title}) AND EXISTS (
+        SELECT 1 FROM job_source_records r WHERE r.job_id = "jobs"."id" AND r.source_id = ${sourceId})`
+    : sql`false`;
 
   const rows = await db
     .select({
@@ -146,7 +157,7 @@ export async function findPossibleDuplicates(title?: string, company?: string): 
       companyScore,
     })
     .from(jobs)
-    .where(and(eq(jobs.status, "open"), sql`${titleScore} > 0.45`, sql`${companyScore} > 0.45`))
+    .where(and(eq(jobs.status, "open"), sql`${titleScore} > 0.45`, sql`${companyScore} > 0.45`, sql`NOT (${otherVacancy})`))
     .orderBy(sql`${titleScore} + ${companyScore} DESC`)
     .limit(5);
 

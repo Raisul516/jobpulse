@@ -3,8 +3,9 @@
 //   detail: https://api.smartrecruiters.com/v1/companies/{company}/postings/{id}
 import { CollectedJob, Collector } from "./types";
 import { getJson, htmlToPlainText, pause } from "./http";
+import { isTooOld } from "./keep";
 
-type Listing = { id: string; name: string };
+type Listing = { id: string; name: string; releasedDate?: string };
 type ListPage = { totalFound: number; content: Listing[] };
 type Detail = {
   id: string;
@@ -44,6 +45,7 @@ export const smartRecruiters: Collector = {
 
     const jobs: CollectedJob[] = [];
     for (const listing of listings) {
+      if (isTooOld(listing.releasedDate)) continue; // not worth a download
       // The list doesn't include the job text; the detail call does (we need it for deadline and salary).
       const d = await getJson<Detail>(`${API}/${key}/postings/${encodeURIComponent(listing.id)}`);
       const sections = Object.values(d.jobAd?.sections ?? {});

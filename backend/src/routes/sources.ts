@@ -2,7 +2,7 @@
 //   GET   /api/sources                                  -> list sources with their last run
 //   POST  /api/sources  { url, category, name? }        -> add a company from its careers link, then collect
 //   POST  /api/sources/:id/run                          -> collect now
-//   PATCH /api/sources/:id  { enabled?, defaultCategory? }
+//   PATCH /api/sources/:id  { enabled?, bangladeshOnly?, defaultCategory? }
 import { Router } from "express";
 import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -11,10 +11,15 @@ import { jobSourceRecords, jobSources } from "../db/schema";
 import { COLLECTORS, detectPlatform } from "../collectors";
 import { CollectorError } from "../collectors/http";
 import { runSource } from "../collectors/run";
-import { CollectedJob, isSeen } from "../collectors/types";
+import { CollectedJob, Collector, isSeen } from "../collectors/types";
 import { JOB_CATEGORIES } from "../types/job";
 
 export const sourcesRouter = Router();
+
+// Platforms a company's careers page can be on (job boards are added with their own button)
+const companyPlatforms = Object.values<Collector>(COLLECTORS)
+  .filter((c) => !c.sourceName)
+  .map((c) => c.label);
 
 const sourceColumns = {
   id: jobSources.id,
@@ -24,6 +29,7 @@ const sourceColumns = {
   baseUrl: jobSources.baseUrl,
   defaultCategory: jobSources.defaultCategory,
   enabled: jobSources.enabled,
+  bangladeshOnly: jobSources.bangladeshOnly,
   lastRunAt: jobSources.lastRunAt,
   lastRunOk: jobSources.lastRunOk,
   lastRunMessage: jobSources.lastRunMessage,
@@ -41,6 +47,7 @@ const addSchema = z.object({
 
 const patchSchema = z.object({
   enabled: z.boolean().optional(),
+  bangladeshOnly: z.boolean().optional(),
   defaultCategory: z.enum(JOB_CATEGORIES).optional(),
 });
 
@@ -62,7 +69,7 @@ sourcesRouter.get("/", async (_req, res) => {
     .from(jobSources)
     .where(ne(jobSources.adapter, "manual"))
     .orderBy(desc(jobSources.createdAt));
-  res.json({ sources, platforms: Object.values(COLLECTORS).map((c) => c.label) });
+  res.json({ sources, platforms: companyPlatforms });
 });
 
 sourcesRouter.post("/", async (req, res) => {
@@ -75,9 +82,7 @@ sourcesRouter.post("/", async (req, res) => {
   const platform = detectPlatform(parsed.data.url);
   if (!platform) {
     res.status(400).json({
-      error: `JobPulse can't read this careers page automatically yet. Supported: ${Object.values(COLLECTORS)
-        .map((c) => c.label)
-        .join(", ")}. You can still add single jobs with "Add from link".`,
+      error: `JobPulse can't read this careers page automatically yet. Supported: ${companyPlatforms.join(", ")}. You can still add single jobs with "Add from link".`,
     });
     return;
   }
@@ -92,14 +97,15 @@ sourcesRouter.post("/", async (req, res) => {
   }
 
   // Check the source really works before saving it (and learn a name for it).
+  const collector: Collector = COLLECTORS[platform.adapter];
   let previewCount: number;
   let name: string;
   try {
-    const preview = (await COLLECTORS[platform.adapter].fetchJobs(platform.key, new Set())).filter(
+    const preview = (await collector.fetchJobs(platform.key, new Set())).filter(
       (j): j is CollectedJob => !isSeen(j)
     );
     previewCount = preview.length;
-    name = parsed.data.name || preview.find((j) => j.company)?.company || platform.key;
+    name = parsed.data.name || collector.sourceName || preview.find((j) => j.company)?.company || platform.key;
   } catch (err) {
     if (err instanceof CollectorError) {
       res.status(400).json({ error: err.message });
@@ -111,8 +117,8 @@ sourcesRouter.post("/", async (req, res) => {
   const [created] = await db
     .insert(jobSources)
     .values({
-      name: `${name} (${COLLECTORS[platform.adapter].label})`,
-      kind: "company",
+      name: collector.sourceName ? name : `${name} (${collector.label})`,
+      kind: collector.sourceName ? "portal" : "company",
       adapter: platform.adapter,
       externalKey: platform.key,
       baseUrl: parsed.data.url,

@@ -1,6 +1,7 @@
 // All supported platforms, and "which platform is this careers link from?"
 import { ashby } from "./ashby";
 import { greenhouse } from "./greenhouse";
+import { himalayas } from "./himalayas";
 import { lever } from "./lever";
 import { recruitee } from "./recruitee";
 import { smartRecruiters } from "./smartrecruiters";
@@ -14,6 +15,7 @@ export const COLLECTORS = {
   workable,
   ashby,
   recruitee,
+  himalayas,
 } satisfies Record<string, Collector>;
 
 export type CollectorName = keyof typeof COLLECTORS;

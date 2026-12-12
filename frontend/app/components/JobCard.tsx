@@ -120,7 +120,7 @@ export default function JobCard({ job, onToggleSave, busy }: JobCardProps) {
           <div className="mt-4 flex flex-wrap items-center gap-2">
             {job.applyUrl ? (
               <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
-                Apply / view
+                {job.applyUrl.startsWith("https://himalayas.app/") ? "View on Himalayas" : "Apply / view"}
                 <ExternalLink size={14} aria-hidden />
               </a>
             ) : null}
