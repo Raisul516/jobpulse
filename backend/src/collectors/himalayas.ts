@@ -7,7 +7,8 @@
 //     - cache, stay within the limits, remove jobs once they expire  -> below; closed when they leave the list
 //
 // JobPulse asks only for jobs that someone living in Bangladesh can apply to (worldwide jobs included) and
-// that are entry level or internships: about 90 jobs. All levels together are ~900, at 20 per request.
+// that are internships, entry or mid level: about 500 jobs, at 20 per request. Senior and manager jobs are
+// another ~400. Keyless callers share one allowance, so the list is read every 6 hours, not every 3.
 import { CollectedJob, Collector } from "./types";
 import { CollectorError, getJson, htmlToPlainText, pause } from "./http";
 
@@ -29,8 +30,8 @@ type HimalayasJob = {
 };
 
 const SEARCH = "https://himalayas.app/jobs/api/search";
-const SEARCHES = ["seniority=Entry-level", "employment_type=Intern"];
-const MAX_PAGES = 20;
+const SEARCHES = ["seniority=Entry-level,Mid-level", "employment_type=Intern"];
+const MAX_PAGES = 60;
 const CACHE_MS = 10 * 60 * 1000;
 
 let cache: { at: number; jobs: CollectedJob[] } | null = null;
@@ -67,6 +68,7 @@ export function himalayasToJob(job: HimalayasJob): CollectedJob {
 export const himalayas: Collector = {
   label: "Himalayas (remote jobs)",
   sourceName: "Himalayas (remote jobs)",
+  intervalHours: 6,
 
   // One source for everyone in Bangladesh, whichever Himalayas page the link points to
   keyFromUrl: (url) => (/^(www\.)?himalayas\.app$/i.test(url.hostname) ? "BD-entry" : null),

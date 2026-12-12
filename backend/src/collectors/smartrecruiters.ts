@@ -3,15 +3,16 @@
 //   detail: https://api.smartrecruiters.com/v1/companies/{company}/postings/{id}
 import { CollectedJob, Collector } from "./types";
 import { getJson, htmlToPlainText, pause } from "./http";
-import { isTooOld } from "./keep";
+import { fitsBangladesh, isTooOld } from "./keep";
 
-type Listing = { id: string; name: string; releasedDate?: string };
+type Location = { city?: string; region?: string; country?: string; remote?: boolean; fullLocation?: string };
+type Listing = { id: string; name: string; releasedDate?: string; location?: Location };
 type ListPage = { totalFound: number; content: Listing[] };
 type Detail = {
   id: string;
   name: string;
   company?: { name?: string };
-  location?: { city?: string; region?: string; country?: string; remote?: boolean; fullLocation?: string };
+  location?: Location;
   typeOfEmployment?: { label?: string };
   releasedDate?: string;
   postingUrl?: string;
@@ -23,6 +24,8 @@ const API = "https://api.smartrecruiters.com/v1/companies";
 const PAGE_SIZE = 100;
 const MAX_POSTINGS = 500;
 
+const placeOf = (l?: Location) => l?.fullLocation ?? [l?.city, l?.region].filter(Boolean).join(", ");
+
 export const smartRecruiters: Collector = {
   label: "SmartRecruiters",
 
@@ -33,14 +36,26 @@ export const smartRecruiters: Collector = {
     return first && /^[A-Za-z0-9_-]+$/.test(first) ? first : null;
   },
 
-  async fetchJobs(company) {
+  async fetchJobs(company, _known, { bangladeshOnly = false } = {}) {
     const key = encodeURIComponent(company);
-    const listings: Listing[] = [];
+    let listings: Listing[] = [];
+    let country = "";
     for (let offset = 0; offset < MAX_POSTINGS; offset += PAGE_SIZE) {
-      const page = await getJson<ListPage>(`${API}/${key}/postings?limit=${PAGE_SIZE}&offset=${offset}`);
+      const page = await getJson<ListPage>(`${API}/${key}/postings?limit=${PAGE_SIZE}&offset=${offset}${country}`);
+      // A big international company (Delivery Hero: about 800 postings): ask for its jobs in Bangladesh only.
+      if (bangladeshOnly && !country && page.totalFound > PAGE_SIZE) {
+        country = "&country=bd";
+        offset = -PAGE_SIZE; // start again from the first page
+        await pause(500);
+        continue;
+      }
       listings.push(...page.content);
       if (page.content.length < PAGE_SIZE || listings.length >= page.totalFound) break;
       await pause(500);
+    }
+
+    if (bangladeshOnly) {
+      listings = listings.filter((l) => fitsBangladesh({ locationText: placeOf(l.location), remote: l.location?.remote }));
     }
 
     const jobs: CollectedJob[] = [];
@@ -60,7 +75,7 @@ export const smartRecruiters: Collector = {
         applyUrl: d.applyUrl,
         title: d.name,
         company: d.company?.name ?? company,
-        locationText: d.location?.fullLocation ?? [d.location?.city, d.location?.region].filter(Boolean).join(", "),
+        locationText: placeOf(d.location),
         remote: d.location?.remote,
         jobTypeText: d.typeOfEmployment?.label,
         descriptionText,

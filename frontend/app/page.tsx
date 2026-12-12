@@ -10,6 +10,8 @@ import { FieldsResponse, getFields } from "./lib/fields";
 import { saveJob, unsaveJob } from "./lib/saved";
 import { Job } from "./types/job";
 
+const PAGE_SIZE = 30;
+
 // useSearchParams() reads filters from the address (e.g. a notification opens "/?sort=best-match").
 // Next.js wants it inside a <Suspense> boundary; the skeleton shows for the split second before.
 export default function Home() {
@@ -70,6 +72,8 @@ function JobsPage() {
   const [reloadKey, setReloadKey] = useState(0);
   // The last finished request: which URL it was for, and what came back.
   const [result, setResult] = useState<{ key: string; jobs: Job[]; error: string; hasPreferences: boolean } | null>(null);
+  // How many jobs are on screen. Belongs to one request, so a new search or filter starts from the top again.
+  const [shown, setShown] = useState({ key: "", count: PAGE_SIZE });
   const [busyJobId, setBusyJobId] = useState<number | null>(null);
   const [saveError, setSaveError] = useState("");
 
@@ -88,6 +92,7 @@ function JobsPage() {
   // "Loading" = the last finished request isn't the one we want now.
   const loading = result?.key !== requestKey;
   const jobs = result?.jobs ?? [];
+  const shownCount = shown.key === result?.key ? shown.count : PAGE_SIZE;
   const error = loading ? "" : result.error;
   // Keep the last known answer while a new request loads, so the hint doesn't flicker.
   const hasPreferences = result?.hasPreferences ?? true;
@@ -335,9 +340,23 @@ function JobsPage() {
       {!error && !showInitialLoading ? (
         jobs.length > 0 ? (
           <div className="space-y-4">
-            {jobs.map((job) => (
+            {jobs.slice(0, shownCount).map((job) => (
               <JobCard key={job.id} job={job} onToggleSave={toggleSave} busy={busyJobId === job.id} />
             ))}
+            {jobs.length > shownCount ? (
+              <div className="flex flex-col items-center gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShown({ key: result?.key ?? "", count: shownCount + PAGE_SIZE })}
+                  className="btn btn-secondary"
+                >
+                  Show {Math.min(PAGE_SIZE, jobs.length - shownCount)} more
+                </button>
+                <p className="text-xs text-muted">
+                  Showing {shownCount} of {jobs.length} jobs
+                </p>
+              </div>
+            ) : null}
             {jobs.some((job) => job.isDemo) ? (
               <p className="pt-2 text-center text-xs text-muted">
                 Jobs marked &quot;Demo listing&quot; are sample data, not real vacancies.

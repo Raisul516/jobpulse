@@ -137,7 +137,7 @@ export async function runSource(sourceId: number): Promise<RunSummary> {
       .where(and(eq(jobSourceRecords.sourceId, source.id), sql`${jobSourceRecords.externalId} IS NOT NULL`));
     const known = new Set(knownRows.map((r) => r.externalId!));
 
-    const listed = await collector.fetchJobs(source.externalKey, known);
+    const listed = await collector.fetchJobs(source.externalKey, known, { bangladeshOnly: source.bangladeshOnly });
     // A posting that doesn't pass is treated as not listed, so a saved one that became too old gets closed.
     const collected = listed.filter(
       (job) => isSeen(job) || (!isTooOld(job.postedAt) && (!source.bangladeshOnly || fitsBangladesh(job)))
@@ -324,7 +324,7 @@ export async function runAllSources(): Promise<void> {
 
 const HOURS = Number(process.env.COLLECT_INTERVAL_HOURS) || 3;
 
-// Run only the sources whose last run is older than HOURS. Because the time comes from the
+// Run only the sources whose last run is older than HOURS (or the platform's own interval). Because the time comes from the
 // database, a server restart (or a free host waking up from sleep) doesn't trigger extra runs.
 export async function runDueSources(): Promise<void> {
   const sources = await db
@@ -332,7 +332,8 @@ export async function runDueSources(): Promise<void> {
     .from(jobSources)
     .where(and(eq(jobSources.enabled, true), sql`${jobSources.adapter} <> 'manual'`));
   const due = sources.filter((s) => {
-    const hours = Math.min(HOURS, COLLECTORS[s.adapter as CollectorName]?.intervalHours ?? HOURS);
+    const collector: Collector | undefined = COLLECTORS[s.adapter as CollectorName];
+    const hours = collector?.intervalHours ?? HOURS;
     return !s.lastRunAt || Date.now() - s.lastRunAt.getTime() >= hours * 3600_000 - 60_000; // 1 min slack for the 30-min timer
   });
   for (const source of due) {

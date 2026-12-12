@@ -123,7 +123,7 @@ export default function SourcesPage() {
       <div>
         <h1 className="page-title">Sources</h1>
         <p className="page-sub">
-          Career pages and job boards JobPulse checks automatically every 3 hours. New jobs are added to the{" "}
+          Career pages and job boards JobPulse checks automatically every few hours. New jobs are added to the{" "}
           <Link href="/" className="link">
             job list
           </Link>
@@ -140,7 +140,7 @@ export default function SourcesPage() {
           <div className="min-w-0 flex-1 basis-64">
             <h2 className="font-semibold">Remote jobs you can do from Bangladesh</h2>
             <p className="text-sm text-muted">
-              Entry-level jobs and internships from{" "}
+              Internships, entry-level and mid-level jobs from{" "}
               <a href="https://himalayas.app" target="_blank" rel="noopener noreferrer" className="link">
                 Himalayas
               </a>

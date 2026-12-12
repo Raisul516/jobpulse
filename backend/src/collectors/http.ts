@@ -8,7 +8,9 @@ const MAX_BYTES = 10 * 1024 * 1024;
 
 export class CollectorError extends Error {}
 
-export async function getJson<T>(url: string): Promise<T> {
+const MAX_WAIT_S = 60;
+
+export async function getJson<T>(url: string, retried = false): Promise<T> {
   let response: Response;
   try {
     response = await fetch(url, {
@@ -18,6 +20,14 @@ export async function getJson<T>(url: string): Promise<T> {
   } catch (err) {
     const timedOut = err instanceof Error && err.name === "TimeoutError";
     throw new CollectorError(timedOut ? "The platform took too long to answer." : "Could not connect to the platform.");
+  }
+  // "Too many requests": wait as long as they ask, then try once more.
+  if (response.status === 429 && !retried) {
+    const wait = Number(response.headers.get("retry-after")) || 20;
+    if (wait <= MAX_WAIT_S) {
+      await pause(wait * 1000);
+      return getJson<T>(url, true);
+    }
   }
   if (response.status === 404) throw new CollectorError("Company not found on this platform. Check the link or ID.");
   if (!response.ok) throw new CollectorError(`The platform answered with error ${response.status}.`);

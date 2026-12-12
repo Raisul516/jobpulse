@@ -85,7 +85,9 @@ jobsRouter.get("/", async (req, res) => {
     );
   }
 
-  res.json({ jobs: result, count: result.length, hasPreferences: matched.hasPreferences, hasCvProfile: matched.hasCvProfile });
+  // The full job text is only needed on the job's own page; with hundreds of jobs it made this answer megabytes big.
+  const withoutText = result.map((job) => ({ ...job, description: null }));
+  res.json({ jobs: withoutText, count: result.length, hasPreferences: matched.hasPreferences, hasCvProfile: matched.hasCvProfile });
 });
 
 // GET /api/jobs/locations — must be above "/:id", otherwise "locations" is read as an id.

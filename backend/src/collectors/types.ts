@@ -31,11 +31,12 @@ export type Collector = {
   // false = the platform only shows the newest postings (e.g. only a first page), so a posting
   // missing from the list does NOT mean it was taken down. Default true.
   fullListing?: boolean;
-  // Check this platform more often than COLLECT_INTERVAL_HOURS (e.g. a list that only shows the newest jobs).
+  // Check this platform at its own pace instead of every COLLECT_INTERVAL_HOURS (e.g. a big list that changes slowly).
   intervalHours?: number;
   // Read the open postings for one key (company / category). `known` = external IDs JobPulse already
-  // has, so a collector can skip downloading details for them. Throws if the platform can't be reached.
-  fetchJobs(key: string, known: Set<string>): Promise<(CollectedJob | SeenJob)[]>;
+  // has, so a collector can skip downloading details for them. `bangladeshOnly` = jobs abroad get dropped
+  // afterwards anyway, so don't download them. Throws if the platform can't be reached.
+  fetchJobs(key: string, known: Set<string>, options?: { bangladeshOnly?: boolean }): Promise<(CollectedJob | SeenJob)[]>;
   // Recognise this platform from a link and return its key, or null.
   keyFromUrl(url: URL): string | null;
 };

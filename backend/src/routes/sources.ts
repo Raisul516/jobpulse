@@ -101,7 +101,7 @@ sourcesRouter.post("/", async (req, res) => {
   let previewCount: number;
   let name: string;
   try {
-    const preview = (await collector.fetchJobs(platform.key, new Set())).filter(
+    const preview = (await collector.fetchJobs(platform.key, new Set(), { bangladeshOnly: true })).filter(
       (j): j is CollectedJob => !isSeen(j)
     );
     previewCount = preview.length;
