@@ -29,8 +29,6 @@ export type MatchResult = {
   passesFilters: boolean;
   isMatch: boolean;
   reasons: { text: string; good: boolean }[];
-  // each part's own score (0–100) and its share of the average; experienceFactor < 1 = cut for less experience
-  breakdown?: { parts: { label: string; score: number; share: number }[]; experienceFactor: number };
   eligibility: Eligibility | null; // null = no confirmed CV profile
 };
 

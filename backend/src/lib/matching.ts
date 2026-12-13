@@ -33,13 +33,8 @@ export type MatchResult = {
   passesFilters: boolean;
   isMatch: boolean; // passes filters AND score >= threshold AND not ineligible
   reasons: { text: string; good: boolean }[];
-  // How the score was worked out, so the job page can show it: each part's own score (0–100) and its share
-  // of the average (shares add up to 100), then the cut for being short of experience (1 = no cut).
-  breakdown: { parts: ScorePart[]; experienceFactor: number };
   eligibility: Eligibility | null; // null = no confirmed CV profile to check against
 };
-
-export type ScorePart = { label: string; score: number; share: number };
 
 // Scoring asks for ~50 keywords in the same job text, for hundreds of jobs: keep the last lower-cased text
 // and the finished patterns instead of making them again every time.
@@ -167,7 +162,7 @@ export function matchJob(job: MatchableJob, prefs: Preferences, cv?: CvSignals, 
 
   // ---------- 2. relevance score ----------
   // Up to four parts, each 0–100, combined as a weighted average of the parts that are available.
-  const parts: { label: string; score: number; weight: number }[] = [];
+  const parts: { score: number; weight: number }[] = [];
 
   // a) your keywords
   if (prefs.keywords.length) {
@@ -182,7 +177,7 @@ export function matchJob(job: MatchableJob, prefs: Preferences, cv?: CvSignals, 
     } else {
       keywordScore = 0;
     }
-    parts.push({ label: "Your keywords", score: Math.min(100, keywordScore), weight: WEIGHTS.keywords });
+    parts.push({ score: Math.min(100, keywordScore), weight: WEIGHTS.keywords });
 
     if (titleHits.length) reasons.push({ text: `Title mentions ${titleHits.map((k) => `"${k}"`).join(", ")}`, good: true });
     if (descHits.length) reasons.push({ text: `Description mentions ${descHits.map((k) => `"${k}"`).join(", ")}`, good: true });
@@ -192,7 +187,7 @@ export function matchJob(job: MatchableJob, prefs: Preferences, cv?: CvSignals, 
   // b) how close the job's meaning is to your CV (from the embeddings)
   if (cv?.similarity !== undefined && cv.similarity !== null) {
     const cvScore = similarityToScore(cv.similarity);
-    parts.push({ label: "Similar to your CV", score: cvScore, weight: WEIGHTS.cvSimilarity });
+    parts.push({ score: cvScore, weight: WEIGHTS.cvSimilarity });
     reasons.push({ text: `Similar to your CV: ${cvScore}%`, good: cvScore >= 50 });
   }
 
@@ -201,7 +196,7 @@ export function matchJob(job: MatchableJob, prefs: Preferences, cv?: CvSignals, 
   if (cvSkills.length) {
     const jobText = `${job.title}\n${job.description ?? ""}`;
     const hits = cvSkills.filter((s) => containsKeyword(jobText, s));
-    parts.push({ label: "Your CV skills in the job", score: hits.length ? Math.min(100, 40 + 15 * hits.length) : 0, weight: WEIGHTS.cvSkills });
+    parts.push({ score: hits.length ? Math.min(100, 40 + 15 * hits.length) : 0, weight: WEIGHTS.cvSkills });
     reasons.push(
       hits.length
         ? { text: `Your CV skills in this job: ${hits.slice(0, 6).join(", ")}${hits.length > 6 ? "…" : ""}`, good: true }
@@ -211,7 +206,7 @@ export function matchJob(job: MatchableJob, prefs: Preferences, cv?: CvSignals, 
 
   // d) the kind of work. Another field lowers the score but never hides the job: the guess can be wrong.
   if (field) {
-    parts.push({ label: "Kind of work (career field)", score: field.inYours ? 100 : 0, weight: WEIGHTS.field });
+    parts.push({ score: field.inYours ? 100 : 0, weight: WEIGHTS.field });
     reasons.push(
       field.inYours
         ? { text: `${field.label}: ${field.fromCv ? "fits your CV" : "a field you chose"}`, good: true }
@@ -238,10 +233,6 @@ export function matchJob(job: MatchableJob, prefs: Preferences, cv?: CvSignals, 
     passesFilters,
     isMatch: passesFilters && eligible && score >= prefs.matchThreshold,
     reasons,
-    breakdown: {
-      parts: parts.map((p) => ({ label: p.label, score: roundHalfUp(p.score), share: roundHalfUp((100 * p.weight) / totalWeight) })),
-      experienceFactor: experience.factor,
-    },
     eligibility,
   };
 }

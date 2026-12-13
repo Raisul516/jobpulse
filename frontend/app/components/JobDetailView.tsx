@@ -68,37 +68,6 @@ function Section({ title, children, className }: { title: React.ReactNode; child
   );
 }
 
-// How the match score is worked out: each part, its own score and how much it counts
-function ScoreBreakdown({ score, breakdown }: { score: number; breakdown: NonNullable<Job["match"]>["breakdown"] & object }) {
-  const cut = breakdown.experienceFactor < 1 ? Math.round((1 - breakdown.experienceFactor) * 100) : 0;
-  return (
-    <div className="mt-4 border-t pt-3">
-      <p className="mb-2 text-xs font-medium text-muted-foreground">How the {score}% match is worked out</p>
-      <table className="w-full text-sm">
-        <thead className="sr-only">
-          <tr>
-            <th>Part</th>
-            <th>Its score</th>
-            <th>Counts for</th>
-          </tr>
-        </thead>
-        <tbody>
-          {breakdown.parts.map((p) => (
-            <tr key={p.label}>
-              <td className="py-1 pr-2">{p.label}</td>
-              <td className="py-1 pr-2 text-right font-medium tabular-nums">{p.score}%</td>
-              <td className="py-1 text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums">counts {p.share}%</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="mt-2 text-xs text-muted-foreground">
-        The match is the average of these, each counting for its share{cut ? `, then cut by ${cut}% because the job asks for more experience than your CV shows` : ""}.
-      </p>
-    </div>
-  );
-}
-
 export function DetailSkeleton() {
   return (
     <div className="space-y-4">
@@ -249,7 +218,6 @@ export default function JobDetailView({ id, embedded = false, onSavedChange }: P
                 </li>
               ))}
             </ul>
-            {job.match.breakdown?.parts.length ? <ScoreBreakdown score={job.match.score} breakdown={job.match.breakdown} /> : null}
           </Section>
 
           {eligibility && eligibility.status !== "none" ? (
