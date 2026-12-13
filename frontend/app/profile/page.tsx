@@ -198,14 +198,14 @@ export default function ProfilePage() {
   const hint = (key: string) =>
     isDraft ? (
       upload?.extracted[key] ? (
-        <span className="text-xs text-amber-700">Read from your CV — please check</span>
+        <span className="text-xs text-warning">Read from your CV — please check</span>
       ) : (
-        <span className="text-xs text-red-700">Not found in your CV</span>
+        <span className="text-xs text-destructive">Not found in your CV</span>
       )
     ) : null;
   const errorFor = (path: string) => fieldErrors.find((f) => f.path.startsWith(path))?.message;
 
-  if (loadError) return <main className="page-narrow text-red-600">{loadError}</main>;
+  if (loadError) return <main className="page-narrow text-destructive">{loadError}</main>;
   if (!form) return <main className="page-narrow">Loading…</main>;
 
   return (
@@ -232,7 +232,7 @@ export default function ProfilePage() {
           {uploading ? "Reading your CV…" : upload ? "Upload a newer CV" : "Choose CV file"}
           <input type="file" accept=".pdf,.docx" onChange={uploadCv} className="sr-only" disabled={uploading || !aiServiceUp} />
         </label>
-        {upload ? <p className="text-sm text-muted">Last uploaded: {upload.fileName} ({formatDate(upload.createdAt)})</p> : null}
+        {upload ? <p className="text-sm text-muted-foreground">Last uploaded: {upload.fileName} ({formatDate(upload.createdAt)})</p> : null}
       </section>
 
       {message ? <p className={`alert ${messageClass[message.kind]}`}>{message.text}</p> : null}
@@ -242,7 +242,7 @@ export default function ProfilePage() {
           This is a <strong>draft</strong> read from your CV. It isn&apos;t used for matching until you confirm it.
         </p>
       ) : profile ? (
-        <p className="text-sm text-emerald-600 dark:text-emerald-400">✓ Confirmed {formatDate(profile.confirmedAt)}{profile.hasEmbedding ? "" : " (CV similarity not computed yet)"}</p>
+        <p className="text-sm text-success">✓ Confirmed {formatDate(profile.confirmedAt)}{profile.hasEmbedding ? "" : " (CV similarity not computed yet)"}</p>
       ) : null}
 
       {/* the key reloads it after every confirmation, because new skills can mean new fields */}
@@ -262,7 +262,7 @@ export default function ProfilePage() {
               onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })}
               className={inputClass}
             />
-            <span className="text-xs text-muted">Used later to check age limits in government circulars.</span>
+            <span className="text-xs text-muted-foreground">Used later to check age limits in government circulars.</span>
           </label>
         </div>
 
@@ -274,13 +274,13 @@ export default function ProfilePage() {
             rows={3}
             className={inputClass}
           />
-          {errorFor("skills") ? <span className="text-sm text-red-600">{errorFor("skills")}</span> : null}
+          {errorFor("skills") ? <span className="text-sm text-destructive">{errorFor("skills")}</span> : null}
         </label>
 
         <fieldset className="space-y-3">
           <legend className="flex justify-between gap-2 w-full text-sm font-medium">Education {hint("education")}</legend>
           {form.education.map((e, i) => (
-            <div key={i} className="rounded-xl border border-line bg-surface-2 p-3 grid gap-2 sm:grid-cols-6">
+            <div key={i} className="rounded-xl border border-border bg-muted p-3 grid gap-2 sm:grid-cols-6">
               <select
                 value={e.level}
                 onChange={(ev) => updateEducation(i, { level: ev.target.value as Level })}
@@ -345,7 +345,7 @@ export default function ProfilePage() {
           >
             + Add education
           </button>
-          {errorFor("education") ? <p className="text-sm text-red-600">{errorFor("education")}</p> : null}
+          {errorFor("education") ? <p className="text-sm text-destructive">{errorFor("education")}</p> : null}
         </fieldset>
 
         <div className="grid gap-4 sm:grid-cols-3">

@@ -25,17 +25,17 @@ function SkillRow({ item, have }: { item: SkillCount; have: boolean }) {
     <li className="space-y-1">
       <div className="flex items-baseline justify-between gap-3 text-sm">
         <span className="font-medium">{item.skill}</span>
-        <span className="text-muted tabular-nums">
+        <span className="text-muted-foreground tabular-nums">
           {item.jobs} job{item.jobs === 1 ? "" : "s"} · {item.percent}%
         </span>
       </div>
-      <div className="h-2 rounded-full bg-surface-2" aria-hidden>
+      <div className="h-2 rounded-full bg-muted" aria-hidden>
         <div
-          className={`h-2 rounded-full ${have ? "bg-emerald-500" : "bg-amber-500"}`}
+          className={`h-2 rounded-full ${have ? "bg-success" : "bg-warning"}`}
           style={{ width: `${Math.max(item.percent, 3)}%` }}
         />
       </div>
-      <p className="truncate text-xs text-muted">
+      <p className="truncate text-xs text-muted-foreground">
         e.g.{" "}
         {item.examples.map((job, i) => (
           <span key={job.id}>
@@ -63,7 +63,7 @@ function SkillList({ title, items, have, empty }: { title: string; items: SkillC
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted">{empty}</p>
+        <p className="text-sm text-muted-foreground">{empty}</p>
       )}
       {items.length > SHOW ? (
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAll(!all)}>
@@ -103,7 +103,7 @@ export default function SkillsPage() {
     <main className="page space-y-6">
       <div>
         <h1 className="page-title flex items-center gap-2">
-          <ChartColumnIncreasing className="text-brand" aria-hidden />
+          <ChartColumnIncreasing className="text-primary" aria-hidden />
           Skill gap
         </h1>
         <p className="page-sub">Which skills do the jobs that suit you ask for, and which are missing from your CV?</p>
@@ -111,26 +111,26 @@ export default function SkillsPage() {
 
       {error ? <p className="alert alert-error">{error}</p> : null}
       {!gap && !error ? (
-        <div className="card flex items-center gap-3 p-5 text-muted">
+        <div className="card flex items-center gap-3 p-5 text-muted-foreground">
           <Loader2 className="animate-spin" aria-hidden /> Counting skills in your jobs…
         </div>
       ) : null}
 
       {gap ? (
         gap.jobsAnalyzed === 0 ? (
-          <p className="card p-5 text-sm text-muted">
+          <p className="card p-5 text-sm text-muted-foreground">
             No jobs have skill data yet. Skills are read from new jobs in the background when the AI service is running — check back
             in a few minutes.
           </p>
         ) : (
           <>
-            <p className="text-sm text-muted">
+            <p className="text-sm text-muted-foreground">
               Based on the {gap.jobsAnalyzed} open job{gap.jobsAnalyzed === 1 ? "" : "s"}{" "}
               {gap.basedOnCv ? "closest to your CV" : "in JobPulse"}.
               {gap.basedOnCv ? null : (
                 <>
                   {" "}
-                  <Link href="/profile" className="text-brand hover:underline">
+                  <Link href="/profile" className="text-primary hover:underline">
                     Upload your CV
                   </Link>{" "}
                   to compare with jobs in your own field.
@@ -143,7 +143,7 @@ export default function SkillsPage() {
             <section className="card space-y-3 p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="section-title flex items-center gap-2">
-                  <Sparkles size={18} className="text-brand" aria-hidden />
+                  <Sparkles size={18} className="text-primary" aria-hidden />
                   What should I learn next?
                 </h2>
                 {!plan ? (
@@ -159,7 +159,7 @@ export default function SkillsPage() {
                   <p className="hint">Written by AI ({plan.model}) from the numbers below and your CV profile.</p>
                 </>
               ) : !planError ? (
-                <p className="text-sm text-muted">
+                <p className="text-sm text-muted-foreground">
                   {gap.gaps.length
                     ? `Your top missing skill is ${gap.gaps[0].skill} (asked in ${gap.gaps[0].percent}% of these jobs). Get a 4-week AI study plan for your biggest gaps.`
                     : "You already have every technical skill these jobs ask for."}

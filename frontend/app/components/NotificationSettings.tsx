@@ -243,15 +243,15 @@ export default function NotificationSettings() {
 
       {state === "loading" ? <p className="text-sm">Checking…</p> : null}
       {state === "unsupported" ? (
-        <p className="text-sm text-amber-700">
+        <p className="text-sm text-warning">
           This browser can&apos;t receive notifications. On iPhone, add JobPulse to your Home Screen first.
         </p>
       ) : null}
       {state === "server-off" ? (
-        <p className="text-sm text-amber-700">Notifications aren&apos;t set up on the server (VAPID keys missing in backend/.env).</p>
+        <p className="text-sm text-warning">Notifications aren&apos;t set up on the server (VAPID keys missing in backend/.env).</p>
       ) : null}
       {state === "blocked" ? (
-        <p className="text-sm text-red-600">
+        <p className="text-sm text-destructive">
           Notifications are blocked for this site. Click the lock / settings icon left of the address bar →
           Notifications → Allow, then reload this page.
         </p>
@@ -265,7 +265,7 @@ export default function NotificationSettings() {
         ) : null}
         {state === "on" ? (
           <>
-            <span className="text-emerald-600 dark:text-emerald-400 self-center">✓ On for this browser</span>
+            <span className="text-success self-center">✓ On for this browser</span>
             <button type="button" onClick={sendTest} disabled={busy} className="btn btn-secondary btn-sm">
               Send test notification
             </button>
@@ -279,7 +279,7 @@ export default function NotificationSettings() {
         ) : null}
       </div>
 
-      {step ? <p className="text-sm text-blue-600">{step}</p> : null}
+      {step ? <p className="text-sm text-foreground">{step}</p> : null}
       {message ? (
         <p className={`alert ${message.kind === "ok" ? "alert-success" : "alert-error"}`}>
           {message.text}
@@ -287,7 +287,7 @@ export default function NotificationSettings() {
       ) : null}
 
       {diag ? (
-        <details className="text-xs text-muted">
+        <details className="text-xs text-muted-foreground">
           <summary className="cursor-pointer">Diagnostics (share this if it doesn&apos;t work)</summary>
           <ul className="mt-1 space-y-0.5 font-mono">
             <li>browser: {diag.browser}</li>

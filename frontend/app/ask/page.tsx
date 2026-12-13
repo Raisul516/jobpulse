@@ -5,7 +5,7 @@
 // and the jobs it recommends are shown first.
 import { Loader2, MessageCircleQuestion, Send } from "lucide-react";
 import { FormEvent, useState } from "react";
-import JobCard from "../components/JobCard";
+import JobCard, { JOB_LIST } from "../components/JobCard";
 import { api, ApiError } from "../lib/api";
 import { saveJob, unsaveJob } from "../lib/saved";
 import { Job } from "../types/job";
@@ -70,7 +70,7 @@ export default function AskPage() {
     <main className="page space-y-6">
       <div>
         <h1 className="page-title flex items-center gap-2">
-          <MessageCircleQuestion className="text-brand" aria-hidden />
+          <MessageCircleQuestion className="text-primary" aria-hidden />
           Ask JobPulse
         </h1>
         <p className="page-sub">Ask about your jobs in English, Bangla or Banglish. The AI answers only from jobs in JobPulse.</p>
@@ -112,7 +112,7 @@ export default function AskPage() {
       {error ? <p className="alert alert-error">{error}</p> : null}
 
       {busy ? (
-        <div className="card flex items-center gap-3 p-5 text-muted">
+        <div className="card flex items-center gap-3 p-5 text-muted-foreground">
           <Loader2 className="animate-spin" aria-hidden /> Searching your jobs and writing an answer…
         </div>
       ) : null}
@@ -120,26 +120,30 @@ export default function AskPage() {
       {result && !busy ? (
         <>
           <section className="card space-y-2 p-5">
-            <p className="text-sm text-muted">You asked: {asked}</p>
+            <p className="text-sm text-muted-foreground">You asked: {asked}</p>
             <p className="whitespace-pre-line leading-relaxed">{result.answer}</p>
             {result.model ? <p className="hint">Written by AI ({result.model}). It can be wrong — open the job to check.</p> : null}
           </section>
 
           {result.recommended.length ? (
-            <section className="space-y-4">
+            <section className="space-y-3">
               <h2 className="section-title">Recommended</h2>
-              {result.recommended.map((job) => (
-                <JobCard key={job.id} job={job} onToggleSave={toggleSave} busy={busyJobId === job.id} />
-              ))}
+              <div className={JOB_LIST}>
+                {result.recommended.map((job) => (
+                  <JobCard key={job.id} job={job} onToggleSave={toggleSave} busy={busyJobId === job.id} />
+                ))}
+              </div>
             </section>
           ) : null}
 
           {others.length ? (
-            <section className="space-y-4">
-              <h2 className="section-title text-muted">Other jobs the search found</h2>
-              {others.map((job) => (
-                <JobCard key={job.id} job={job} onToggleSave={toggleSave} busy={busyJobId === job.id} />
-              ))}
+            <section className="space-y-3">
+              <h2 className="section-title text-muted-foreground">Other jobs the search found</h2>
+              <div className={JOB_LIST}>
+                {others.map((job) => (
+                  <JobCard key={job.id} job={job} onToggleSave={toggleSave} busy={busyJobId === job.id} />
+                ))}
+              </div>
             </section>
           ) : null}
         </>

@@ -139,7 +139,7 @@ export default function SourcesPage() {
         <section className="card p-5 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1 basis-64">
             <h2 className="font-semibold">Remote jobs you can do from Bangladesh</h2>
-            <p className="text-sm text-muted">
+            <p className="text-sm text-muted-foreground">
               Internships, entry-level and mid-level jobs from{" "}
               <a href="https://himalayas.app" target="_blank" rel="noopener noreferrer" className="link">
                 Himalayas
@@ -192,7 +192,7 @@ export default function SourcesPage() {
       </form>
 
       {message ? <p className={`alert ${messageClass[message.kind]}`}>{message.text}</p> : null}
-      {loadError ? <p className="text-red-600">{loadError}</p> : null}
+      {loadError ? <p className="text-destructive">{loadError}</p> : null}
 
       {sources === null && !loadError ? <p>Loading…</p> : null}
       {sources?.length === 0 ? <p>No companies yet. Add one above.</p> : null}
@@ -230,7 +230,7 @@ export default function SourcesPage() {
               </select>
             </div>
 
-            <p className={`text-sm ${s.lastRunOk === false ? "text-red-600" : "text-muted"}`}>
+            <p className={`text-sm ${s.lastRunOk === false ? "text-destructive" : "text-muted-foreground"}`}>
               {s.lastRunAt ? `Last checked ${timeAgo(s.lastRunAt)}: ${s.lastRunMessage}` : "Not checked yet"}
             </p>
 

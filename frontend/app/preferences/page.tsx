@@ -97,7 +97,7 @@ export default function PreferencesPage() {
     `chip ${active ? "chip-active" : ""}`;
 
   if (!loaded) {
-    return <main className="page-narrow">{error ? <p className="text-red-600">{error}</p> : "Loading…"}</main>;
+    return <main className="page-narrow">{error ? <p className="text-destructive">{error}</p> : "Loading…"}</main>;
   }
 
   // Locations: common Bangladeshi ones plus anything already saved
@@ -122,7 +122,7 @@ export default function PreferencesPage() {
         <section className="space-y-2">
           <label className="block">
             <span className="font-medium">Keywords</span>
-            <span className="block text-sm text-muted">
+            <span className="block text-sm text-muted-foreground">
               Skills or job titles, separated by commas. A keyword in the job title counts most.
             </span>
             <input
@@ -132,11 +132,11 @@ export default function PreferencesPage() {
               className={`${inputClass} mt-1`}
             />
           </label>
-          {fieldError("keywords") ? <p className="text-sm text-red-600">{fieldError("keywords")}</p> : null}
+          {fieldError("keywords") ? <p className="text-sm text-destructive">{fieldError("keywords")}</p> : null}
 
           <label className="block">
             <span className="font-medium">Skip jobs whose title has</span>
-            <span className="block text-sm text-muted">Comma-separated, e.g. senior, lead, sales</span>
+            <span className="block text-sm text-muted-foreground">Comma-separated, e.g. senior, lead, sales</span>
             <input
               value={excludeText}
               onChange={(e) => setExcludeText(e.target.value)}
@@ -161,7 +161,7 @@ export default function PreferencesPage() {
               </button>
             ))}
           </div>
-          <p className="text-sm text-muted">{prefs.categories.length ? "" : "None selected = all categories"}</p>
+          <p className="text-sm text-muted-foreground">{prefs.categories.length ? "" : "None selected = all categories"}</p>
         </fieldset>
 
         <fieldset className="space-y-2">
@@ -179,7 +179,7 @@ export default function PreferencesPage() {
               </button>
             ))}
           </div>
-          <p className="text-sm text-muted">{prefs.jobTypes.length ? "" : "None selected = all job types"}</p>
+          <p className="text-sm text-muted-foreground">{prefs.jobTypes.length ? "" : "None selected = all job types"}</p>
         </fieldset>
 
         <fieldset className="space-y-2">
@@ -197,7 +197,7 @@ export default function PreferencesPage() {
               </button>
             ))}
           </div>
-          <p className="text-sm text-muted">{prefs.locations.length ? "" : "None selected = anywhere"}</p>
+          <p className="text-sm text-muted-foreground">{prefs.locations.length ? "" : "None selected = anywhere"}</p>
         </fieldset>
 
         <section className="grid gap-4 sm:grid-cols-2">
@@ -211,7 +211,7 @@ export default function PreferencesPage() {
               placeholder="No minimum"
               className={`${inputClass} mt-1`}
             />
-            <span className="block text-sm text-muted">Jobs that don&apos;t state a salary are still shown.</span>
+            <span className="block text-sm text-muted-foreground">Jobs that don&apos;t state a salary are still shown.</span>
           </label>
 
           <label className="block">
@@ -225,7 +225,7 @@ export default function PreferencesPage() {
               onChange={(e) => setPrefs({ ...prefs, matchThreshold: Number(e.target.value) })}
               className="w-full mt-3"
             />
-            <span className="block text-sm text-muted">
+            <span className="block text-sm text-muted-foreground">
               70% ≈ one of your keywords is in the job title. Higher = fewer, closer matches.
             </span>
           </label>
@@ -240,7 +240,7 @@ export default function PreferencesPage() {
           Notify me about new matching jobs (deadline reminders for saved jobs are always sent)
         </label>
 
-        {error ? <p className="text-red-600">{error}</p> : null}
+        {error ? <p className="text-destructive">{error}</p> : null}
         {message ? <p className="alert alert-success">{message}</p> : null}
 
         <button type="submit" disabled={saving} className="btn btn-primary">

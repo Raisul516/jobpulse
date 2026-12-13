@@ -24,16 +24,16 @@ function Row({ label, step, now, threshold }: { label: string; step: Step; now: 
       <div className="flex items-baseline justify-between gap-3 text-sm">
         <span>{label}</span>
         <span className="flex shrink-0 items-center gap-2 tabular-nums">
-          {step.score > now ? <span className="text-xs text-muted">+{step.score - now}</span> : null}
+          {step.score > now ? <span className="text-xs text-muted-foreground">+{step.score - now}</span> : null}
           <span className={`badge ${step.isMatch ? "badge-green" : "badge-gray"}`}>
             {step.score}%{step.isMatch ? " · match" : ""}
           </span>
         </span>
       </div>
       {/* the thin line marks your threshold */}
-      <div className="relative h-2 rounded-full bg-surface-2" aria-hidden>
-        <div className={`h-2 rounded-full ${step.isMatch ? "bg-emerald-500" : "bg-amber-500"}`} style={{ width: `${step.score}%` }} />
-        <div className="absolute -top-0.5 h-3 w-0.5 bg-ink" style={{ left: `${Math.min(threshold, 99.5)}%` }} />
+      <div className="relative h-2 rounded-full bg-muted" aria-hidden>
+        <div className={`h-2 rounded-full ${step.isMatch ? "bg-success" : "bg-warning"}`} style={{ width: `${step.score}%` }} />
+        <div className="absolute -top-0.5 h-3 w-0.5 bg-foreground" style={{ left: `${Math.min(threshold, 99.5)}%` }} />
       </div>
     </li>
   );
@@ -49,7 +49,7 @@ export default function JobImprove({ improvement: i }: { improvement: JobImprove
     <section className="card space-y-4 p-5">
       <div className="space-y-1">
         <h2 className="section-title flex items-center gap-2">
-          <TrendingUp size={18} className="text-brand" aria-hidden />
+          <TrendingUp size={18} className="text-primary" aria-hidden />
           {anyGain || !i.skills.length ? "How to raise this score" : "Other skills this job asks for"}
         </h2>
         {i.enough ? (
@@ -70,7 +70,7 @@ export default function JobImprove({ improvement: i }: { improvement: JobImprove
 
       {i.skills.length ? (
         <div className="space-y-2">
-          <p className="text-sm text-muted">The job mentions these, and they aren&apos;t on your CV:</p>
+          <p className="text-sm text-muted-foreground">The job mentions these, and they aren&apos;t on your CV:</p>
           <ul className="flex flex-wrap gap-2">
             {i.skills.map((s) => (
               <li key={s} className="badge badge-amber">
@@ -96,7 +96,7 @@ export default function JobImprove({ improvement: i }: { improvement: JobImprove
       ) : null}
 
       {i.skills.length && !i.allSkills ? (
-        <p className="text-sm text-muted">
+        <p className="text-sm text-muted-foreground">
           {i.experience
             ? "More skills alone won't change this score: experience is what cuts it."
             : "More skills won't change this score: you already have enough of the ones it counts."}{" "}
@@ -104,10 +104,10 @@ export default function JobImprove({ improvement: i }: { improvement: JobImprove
         </p>
       ) : null}
       {!i.skills.length && !i.now.isMatch ? (
-        <p className="text-sm text-muted">JobPulse found no missing skill here that would raise the score.</p>
+        <p className="text-sm text-muted-foreground">JobPulse found no missing skill here that would raise the score.</p>
       ) : null}
       {i.blockedBy ? (
-        <p className="text-sm text-orange-600 dark:text-orange-400">
+        <p className="text-sm text-warning">
           {i.blockedBy.kind === "score"
             ? `Even then it stays below your ${i.threshold}% threshold: the rest of the score is how close the job is to your CV and your fields.`
             : `Still in the way: ${i.blockedBy.text}`}

@@ -33,7 +33,7 @@ export default function CareerFields() {
     return (
       <section className="card p-5">
         <h2 className="font-semibold">Your career fields</h2>
-        {error ? <p className="alert alert-error mt-2">{error}</p> : <p className="text-sm text-muted">Loading…</p>}
+        {error ? <p className="alert alert-error mt-2">{error}</p> : <p className="text-sm text-muted-foreground">Loading…</p>}
       </section>
     );
   }
@@ -52,7 +52,7 @@ export default function CareerFields() {
         </span>
       </div>
 
-      <p className="text-sm text-muted">
+      <p className="text-sm text-muted-foreground">
         {data.active.length === 0
           ? followingCv
             ? "Confirm your CV and JobPulse works out your fields, or pick them here."
@@ -64,10 +64,10 @@ export default function CareerFields() {
         <ul className="space-y-1 text-sm">
           {data.detected.map((f) => (
             <li key={f.id} className="flex gap-2">
-              <FileText size={15} className="mt-0.5 shrink-0 text-muted" aria-hidden />
+              <FileText size={15} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden />
               <span>
                 <strong>{f.label}</strong>{" "}
-                <span className="text-muted">
+                <span className="text-muted-foreground">
                   because your CV has {f.evidence.slice(0, 5).join(", ")}
                   {f.evidence.length > 5 ? ` and ${f.evidence.length - 5} more` : ""}
                 </span>

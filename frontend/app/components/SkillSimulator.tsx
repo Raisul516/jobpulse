@@ -51,22 +51,22 @@ function ChangeList({ title, items, good }: { title: string; items: Change[]; go
   return (
     <div className="space-y-2">
       <h3 className="text-sm font-semibold">{title}</h3>
-      <ul className="divide-y divide-line rounded-xl border border-line">
+      <ul className="divide-y divide-border rounded-xl border border-border">
         {(all ? items : items.slice(0, SHOW_JOBS)).map((c) => (
           <li key={c.id} className="flex items-start justify-between gap-3 p-3 text-sm">
             <div className="min-w-0">
               <Link href={`/jobs/${c.id}`} className="font-medium hover:underline">
                 {c.title}
               </Link>
-              <p className="text-xs text-muted">
+              <p className="text-xs text-muted-foreground">
                 {c.company}
                 {c.adds.length ? ` · asks for ${c.adds.join(", ")}` : ""}
               </p>
-              {c.blockedBy ? <p className="mt-1 text-xs text-orange-600 dark:text-orange-400">Still blocked: {c.blockedBy.text}</p> : null}
+              {c.blockedBy ? <p className="mt-1 text-xs text-warning">Still blocked: {c.blockedBy.text}</p> : null}
             </div>
             <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
-              <span className="text-muted">{c.before}%</span>
-              <ArrowRight size={14} className="text-muted" aria-label="becomes" />
+              <span className="text-muted-foreground">{c.before}%</span>
+              <ArrowRight size={14} className="text-muted-foreground" aria-label="becomes" />
               <span className={`badge ${good ? "badge-green" : "badge-gray"}`}>{c.after}%</span>
             </span>
           </li>
@@ -119,7 +119,7 @@ export default function SkillSimulator() {
 
   const heading = (
     <h2 className="section-title flex items-center gap-2">
-      <FlaskConical size={18} className="text-brand" aria-hidden />
+      <FlaskConical size={18} className="text-primary" aria-hidden />
       What if I learned this?
     </h2>
   );
@@ -127,8 +127,8 @@ export default function SkillSimulator() {
     return (
       <section className="card space-y-2 p-5">
         {heading}
-        <p className="text-sm text-muted">
-          <Link href="/profile" className="text-brand hover:underline">
+        <p className="text-sm text-muted-foreground">
+          <Link href="/profile" className="text-primary hover:underline">
             Confirm the skills on your CV
           </Link>{" "}
           to see which new skills would raise your match scores.
@@ -149,12 +149,12 @@ export default function SkillSimulator() {
     <section className="card space-y-5 p-5">
       <div className="space-y-1">
         {heading}
-        <p className="text-sm text-muted">
+        <p className="text-sm text-muted-foreground">
           {plural(options.jobs, "open job")} {options.fields.length ? `in your fields (${options.fields.join(", ")})` : "in JobPulse"}:{" "}
-          <strong className="text-ink">{options.matchesNow} match you now</strong>.
+          <strong className="text-foreground">{options.matchesNow} match you now</strong>.
         </p>
         {heldBack.length ? (
-          <p className="text-sm text-muted">
+          <p className="text-sm text-muted-foreground">
             What holds the others back: {heldBack.map(([kind, label]) => `${label} (${options.heldBack[kind]})`).join(", ")}.
           </p>
         ) : null}
@@ -162,7 +162,7 @@ export default function SkillSimulator() {
 
       <div className="space-y-2">
         <p className="text-sm font-medium" id="sim-skills">
-          Skills to try <span className="font-normal text-muted">(up to {options.maxSkills}, most useful first)</span>
+          Skills to try <span className="font-normal text-muted-foreground">(up to {options.maxSkills}, most useful first)</span>
         </p>
         {options.options.length ? (
           <div className="flex flex-wrap gap-2" role="group" aria-labelledby="sim-skills">
@@ -178,7 +178,7 @@ export default function SkillSimulator() {
                   className={`chip disabled:cursor-not-allowed disabled:opacity-50 ${on ? "chip-active" : ""}`}
                 >
                   {o.skill}{" "}
-                  <span className={on ? "opacity-80" : "text-muted"}>
+                  <span className={on ? "opacity-80" : "text-muted-foreground"}>
                     · {o.newMatches ? `+${o.newMatches} ${o.newMatches === 1 ? "match" : "matches"}` : plural(o.jobs, "job")}
                   </span>
                 </button>
@@ -191,7 +191,7 @@ export default function SkillSimulator() {
             ) : null}
           </div>
         ) : (
-          <p className="text-sm text-muted">These jobs don&apos;t ask for a technical skill you&apos;re missing.</p>
+          <p className="text-sm text-muted-foreground">These jobs don&apos;t ask for a technical skill you&apos;re missing.</p>
         )}
       </div>
 
@@ -214,11 +214,11 @@ export default function SkillSimulator() {
         </div>
       </div>
 
-      <div className="space-y-4 border-t border-line pt-4" aria-live="polite">
+      <div className="space-y-4 border-t border-border pt-4" aria-live="polite">
         {!chosen ? (
-          <p className="text-sm text-muted">Choose a skill or more experience to see what changes.</p>
+          <p className="text-sm text-muted-foreground">Choose a skill or more experience to see what changes.</p>
         ) : !sim ? (
-          <p className="flex items-center gap-2 text-sm text-muted">
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 size={16} className="animate-spin" aria-hidden /> Scoring your jobs again…
           </p>
         ) : sim.error ? (
@@ -231,7 +231,7 @@ export default function SkillSimulator() {
                 : "No new matches from this choice."}
             </p>
             {!sim.data.newMatches.length && !years && options.heldBack.experience > options.heldBack.score ? (
-              <p className="text-sm text-muted">
+              <p className="text-sm text-muted-foreground">
                 Most of these jobs are held back by experience, not skills. Try &quot;+1 year&quot; together with your skills.
               </p>
             ) : null}
@@ -239,7 +239,7 @@ export default function SkillSimulator() {
             <ChangeList key={`stronger-${key}`} title="Already a match, now stronger" items={sim.data.stronger} good />
             <ChangeList key={`not-${key}`} title="Higher score, but still not a match" items={sim.data.stillNot} good={false} />
             {sim.data.unchanged ? (
-              <p className="text-sm text-muted">
+              <p className="text-sm text-muted-foreground">
                 {plural(sim.data.unchanged, "other job")} {sim.data.unchanged === 1 ? "mentions" : "mention"} these skills, but the score stays
                 the same: you already have enough of the skills {sim.data.unchanged === 1 ? "it asks" : "they ask"} for, or something else
                 cuts the score.

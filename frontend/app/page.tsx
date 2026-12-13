@@ -1,10 +1,13 @@
 "use client";
 
-import { Loader2, Search, SearchX, ShieldCheck, Sparkles, Briefcase } from "lucide-react";
+import { Loader2, Search, SearchX, SlidersHorizontal, X } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import JobCard from "./components/JobCard";
+import { cn } from "@/lib/utils";
+import { daysLeft } from "./components/DeadlineBadge";
+import JobCard, { JOB_LIST } from "./components/JobCard";
+import JobDetailView from "./components/JobDetailView";
 import { apiFetch } from "./lib/api";
 import { FieldsResponse, getFields } from "./lib/fields";
 import { saveJob, unsaveJob } from "./lib/saved";
@@ -22,36 +25,42 @@ export default function Home() {
   );
 }
 
-function JobsSkeleton() {
+const SORTS = [
+  { id: "best-match", label: "Best match" },
+  { id: "newest", label: "Newest" },
+  { id: "deadline", label: "Deadline" },
+  { id: "salary-high", label: "Salary" },
+];
+
+function ListSkeleton() {
   return (
-    <main className="page space-y-4">
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="card h-36 animate-pulse p-5">
-          <div className="flex gap-4">
-            <div className="h-11 w-11 rounded-xl bg-surface-2" />
-            <div className="flex-1 space-y-3">
-              <div className="h-4 w-1/2 rounded bg-surface-2" />
-              <div className="h-3 w-1/3 rounded bg-surface-2" />
-              <div className="h-3 w-2/3 rounded bg-surface-2" />
-            </div>
+    <div className="card divide-y lg:max-w-[27rem]">
+      {[0, 1, 2, 3, 4].map((i) => (
+        <div key={i} className="flex animate-pulse gap-3 px-4 py-4">
+          <div className="size-10 rounded-lg bg-muted" />
+          <div className="flex-1 space-y-2">
+            <div className="h-3.5 w-2/3 rounded bg-muted" />
+            <div className="h-3 w-1/2 rounded bg-muted" />
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+function JobsSkeleton() {
+  return (
+    <main className="page">
+      <ListSkeleton />
     </main>
   );
 }
 
-function Stat({ icon: Icon, label, value, tone }: { icon: typeof Briefcase; label: string; value: string | number; tone: string }) {
+function Stat({ label, value, warn = false }: { label: string; value: string | number; warn?: boolean }) {
   return (
-    <div className="card flex items-center gap-3 p-3 sm:p-4">
-      {/* icon only where there's room; on phones the three boxes sit side by side */}
-      <div className={`hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:flex ${tone}`}>
-        <Icon size={20} aria-hidden />
-      </div>
-      <div className="min-w-0">
-        <p className="text-xl font-bold leading-none sm:text-2xl">{value}</p>
-        <p className="mt-1 text-xs leading-tight text-muted">{label}</p>
-      </div>
+    <div className="card px-3 py-2.5 sm:px-4 sm:py-3">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className={cn("mt-0.5 text-xl font-semibold tabular-nums sm:mt-1 sm:text-2xl", warn && "text-warning")}>{value}</p>
     </div>
   );
 }
@@ -66,7 +75,20 @@ function JobsPage() {
   const [fields, setFields] = useState<FieldsResponse | null>(null);
   // Best match first, so the jobs that suit you are on top. Without a CV or preferences it's the same as newest first.
   const [sort, setSort] = useState(() => query.get("sort") ?? "best-match");
-  const [matchesOnly, setMatchesOnly] = useState(() => query.get("matchesOnly") === "true");
+  // "Only my matches" is part of the address, so the menu's "My matches" link and this page always agree
+  const router = useRouter();
+  const pathname = usePathname();
+  const matchesOnly = query.get("matchesOnly") === "true";
+  function setMatchesOnly(on: boolean) {
+    const next = new URLSearchParams(query.toString());
+    if (on) next.set("matchesOnly", "true");
+    else next.delete("matchesOnly");
+    const qs = next.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }
+  // the job open in the side pane (computer); the first job until you pick one
+  const [picked, setSelected] = useState<number | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [locations, setLocations] = useState<string[]>([]);
   const [debouncedSearch, setDebouncedSearch] = useState(search);
   const [reloadKey, setReloadKey] = useState(0);
@@ -164,6 +186,10 @@ function JobsPage() {
     }
   }
 
+  function markSaved(jobId: number, status: Job["savedStatus"]) {
+    setResult((old) => old && { ...old, jobs: old.jobs.map((j) => (j.id === jobId ? { ...j, savedStatus: status } : j)) });
+  }
+
   function clearFilters() {
     setSearch("");
     setLocation("All");
@@ -176,90 +202,125 @@ function JobsPage() {
   const showInitialLoading = loading && jobs.length === 0 && !error;
   const matchCount = jobs.filter((j) => j.match?.isMatch).length;
   const eligibleCount = jobs.filter((j) => j.match?.eligibility?.status === "pass").length;
+  const closingSoon = jobs.filter((j) => {
+    if (!j.deadline) return false;
+    const d = daysLeft(j.deadline);
+    return d >= 0 && d <= 7;
+  }).length;
+  const selectedId = picked !== null && jobs.some((j) => j.id === picked) ? picked : (jobs[0]?.id ?? null);
+  const activeFilterCount = [location !== "All", jobType !== "All", category !== "All", field !== "All"].filter(Boolean).length;
   const filtersActive = search || location !== "All" || jobType !== "All" || category !== "All" || field !== "All" || matchesOnly;
   // in the order of "active": strongest in your CV first
   const myFields = fields?.active.flatMap((id) => fields.all.find((f) => f.id === id) ?? []) ?? [];
 
   return (
-    <main className="page">
-      <div className="mb-6">
-        <h1 className="page-title">Find your next job</h1>
-        <p className="page-sub">Jobs from your sources, matched against your CV and preferences.</p>
-      </div>
-
-      <div className="mb-6 grid grid-cols-3 gap-2 sm:gap-3">
-        <Stat icon={Briefcase} label={filtersActive ? "Jobs shown" : "Open jobs"} value={showInitialLoading ? "…" : jobs.length} tone="bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300" />
-        <Stat icon={Sparkles} label="Match you" value={showInitialLoading ? "…" : matchCount} tone="bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" />
-        <Stat icon={ShieldCheck} label="You're eligible for" value={showInitialLoading ? "…" : eligibleCount} tone="bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300" />
-      </div>
-
-      {!hasPreferences ? (
-        <div className="alert alert-info mb-6">
-          Upload your CV or tell JobPulse what you&apos;re looking for to see a match score on every job.{" "}
-          <Link href="/profile" className="link">
-            Upload CV →
-          </Link>{" "}
-          <Link href="/preferences" className="link">
-            Set preferences →
-          </Link>
+    <main className="mx-auto flex w-full max-w-[90rem] flex-1 flex-col gap-5 px-4 py-6 sm:px-6 lg:py-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="page-title">{matchesOnly ? "My matches" : "Find jobs"}</h1>
+          <p className="page-sub">Jobs from your sources, sorted by how well they fit your CV.</p>
         </div>
-      ) : null}
-
-      {myFields.length ? (
-        <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Suggested for you">
-          <span className="text-sm font-medium">{fields?.chosen ? "Your fields:" : "Suggested from your CV:"}</span>
-          {myFields.length > 1 ? (
-            <button
-              type="button"
-              aria-pressed={field === "mine"}
-              onClick={() => setField(field === "mine" ? "All" : "mine")}
-              className={`chip ${field === "mine" ? "chip-active" : ""}`}
-            >
-              All of them
-            </button>
-          ) : null}
-          {myFields.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              aria-pressed={field === f.id}
-              onClick={() => setField(field === f.id ? "All" : f.id)}
-              className={`chip ${field === f.id ? "chip-active" : ""}`}
-            >
-              {f.label}
-            </button>
-          ))}
-          <Link href="/preferences" className="link text-sm">
-            Change
-          </Link>
-        </div>
-      ) : null}
-
-      <div className="card mb-6 space-y-3 p-4">
-        <div className="relative">
-          <Search size={18} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" aria-hidden />
+        <div className="relative w-full sm:w-80">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <input
             type="search"
-            placeholder="Search by job title or company"
+            placeholder="Search title or company"
             aria-label="Search by job title or company"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="input pl-10"
+            className="input pl-9"
           />
         </div>
+      </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <select value={location} onChange={(e) => setLocation(e.target.value)} aria-label="Location" className="input">
-            <option value="All">All locations</option>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat label={filtersActive ? "Jobs shown" : "Open jobs"} value={showInitialLoading ? "…" : jobs.length} />
+        <Stat label="Match you" value={showInitialLoading ? "…" : matchCount} />
+        <Stat label="You're eligible for" value={showInitialLoading ? "…" : eligibleCount} />
+        <Stat label="Deadline this week" value={showInitialLoading ? "…" : closingSoon} warn={closingSoon > 0} />
+      </div>
+
+      {!hasPreferences ? (
+        <div className="alert alert-info">
+          Upload your CV or tell JobPulse what you&apos;re looking for to see a match score on every job.{" "}
+          <Link href="/profile" className="link">
+            Upload CV
+          </Link>{" "}
+          ·{" "}
+          <Link href="/preferences" className="link">
+            Set preferences
+          </Link>
+        </div>
+      ) : null}
+
+      {/* ----- sort and filters ----- */}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex h-9 items-center rounded-lg bg-muted p-1 text-muted-foreground" role="group" aria-label="Sort">
+            {SORTS.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                aria-pressed={sort === s.id}
+                onClick={() => setSort(s.id)}
+                className={cn(
+                  "h-7 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors",
+                  sort === s.id ? "bg-background text-foreground shadow-sm dark:bg-input/30" : "hover:text-foreground"
+                )}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+          {/* phones: the filters fold away behind one button */}
+          <button type="button" onClick={() => setFiltersOpen((o) => !o)} aria-expanded={filtersOpen} className={cn("chip sm:hidden", filtersOpen && "bg-accent")}>
+            <SlidersHorizontal className="mr-1.5 size-3.5" aria-hidden />
+            Filters{activeFilterCount ? ` (${activeFilterCount})` : ""}
+          </button>
+          <button
+            type="button"
+            onClick={() => setMatchesOnly(!matchesOnly)}
+            disabled={!hasPreferences}
+            aria-pressed={matchesOnly}
+            className={cn("chip disabled:cursor-not-allowed disabled:opacity-50", matchesOnly && "chip-active")}
+          >
+            Only my matches
+          </button>
+          {loading && !showInitialLoading ? (
+            <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <Loader2 className="size-3.5 animate-spin" aria-hidden /> Updating…
+            </span>
+          ) : null}
+        </div>
+
+        <div className={cn("flex-wrap items-center gap-2", filtersOpen ? "flex" : "hidden sm:flex")}>
+          {myFields.length ? (
+            <>
+              <span className="contents" role="group" aria-label="Suggested for you">
+              {myFields.length > 1 ? (
+                <button type="button" aria-pressed={field === "mine"} onClick={() => setField(field === "mine" ? "All" : "mine")} className={cn("chip", field === "mine" && "chip-active")}>
+                  {fields?.chosen ? "My fields" : "Fields from my CV"}
+                </button>
+              ) : null}
+              {myFields.map((f) => (
+                <button key={f.id} type="button" aria-pressed={field === f.id} onClick={() => setField(field === f.id ? "All" : f.id)} className={cn("chip", field === f.id && "chip-active")}>
+                  {f.label}
+                </button>
+              ))}
+              </span>
+              <span className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden />
+            </>
+          ) : null}
+          <select value={location} onChange={(e) => setLocation(e.target.value)} aria-label="Location" className="input h-8 w-auto max-w-44">
+            <option value="All">Any location</option>
             {locations.map((place) => (
               <option key={place} value={place}>
                 {place}
               </option>
             ))}
           </select>
-
-          <select value={field} onChange={(e) => setField(e.target.value)} aria-label="Career field" className="input">
-            <option value="All">All career fields</option>
+          <select value={field} onChange={(e) => setField(e.target.value)} aria-label="Career field" className="input h-8 w-auto max-w-52">
+            <option value="All">Any career field</option>
             {myFields.length ? <option value="mine">My fields</option> : null}
             {fields?.all.map((f) => (
               <option key={f.id} value={f.id}>
@@ -267,61 +328,33 @@ function JobsPage() {
               </option>
             ))}
           </select>
-
-          <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category" className="input">
-            <option value="All">All categories</option>
+          <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category" className="input h-8 w-auto">
+            <option value="All">Any category</option>
             <option value="Government">Government</option>
             <option value="Private">Private</option>
             <option value="Bank">Bank</option>
             <option value="NGO">NGO</option>
             <option value="Internship">Internship</option>
           </select>
-
-          <select value={jobType} onChange={(e) => setJobType(e.target.value)} aria-label="Job type" className="input">
-            <option value="All">All job types</option>
+          <select value={jobType} onChange={(e) => setJobType(e.target.value)} aria-label="Job type" className="input h-8 w-auto">
+            <option value="All">Any job type</option>
             <option value="Full-time">Full-time</option>
             <option value="Part-time">Part-time</option>
             <option value="Internship">Internship</option>
             <option value="Contract">Contract</option>
           </select>
-
-          <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort" className="input">
-            <option value="newest">Newest first</option>
-            <option value="best-match">Best match first</option>
-            <option value="deadline">Deadline: soonest</option>
-            <option value="salary-high">Salary: high to low</option>
-            <option value="salary-low">Salary: low to high</option>
-          </select>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setMatchesOnly((m) => !m)}
-            disabled={!hasPreferences}
-            aria-pressed={matchesOnly}
-            className={`chip inline-flex items-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-50 ${matchesOnly ? "chip-active" : ""}`}
-          >
-            <Sparkles size={14} aria-hidden />
-            Only my matches
-          </button>
           {filtersActive ? (
-            <button type="button" onClick={clearFilters} className="btn btn-ghost btn-sm text-muted">
-              Clear filters
+            <button type="button" onClick={clearFilters} className="btn btn-ghost btn-sm text-muted-foreground">
+              <X className="size-4" aria-hidden /> Clear
             </button>
-          ) : null}
-          {loading && !showInitialLoading ? (
-            <span className="ml-auto flex items-center gap-1.5 text-sm text-muted">
-              <Loader2 size={14} className="animate-spin" aria-hidden /> Updating…
-            </span>
           ) : null}
         </div>
       </div>
 
-      {saveError ? <p className="alert alert-error mb-4">{saveError}</p> : null}
+      {saveError ? <p className="alert alert-error">{saveError}</p> : null}
 
       {error ? (
-        <div className="alert alert-error mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="alert alert-error flex flex-wrap items-center justify-between gap-3">
           <span>{error}</span>
           <button type="button" onClick={() => setReloadKey((value) => value + 1)} className="btn btn-secondary btn-sm">
             Try again
@@ -329,45 +362,50 @@ function JobsPage() {
         </div>
       ) : null}
 
-      {showInitialLoading ? (
-        <div className="space-y-4">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="card h-36 animate-pulse" />
-          ))}
-        </div>
-      ) : null}
+      {showInitialLoading ? <ListSkeleton /> : null}
 
       {!error && !showInitialLoading ? (
         jobs.length > 0 ? (
-          <div className="space-y-4">
-            {jobs.slice(0, shownCount).map((job) => (
-              <JobCard key={job.id} job={job} onToggleSave={toggleSave} busy={busyJobId === job.id} />
-            ))}
-            {jobs.length > shownCount ? (
-              <div className="flex flex-col items-center gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShown({ key: result?.key ?? "", count: shownCount + PAGE_SIZE })}
-                  className="btn btn-secondary"
-                >
-                  Show {Math.min(PAGE_SIZE, jobs.length - shownCount)} more
-                </button>
-                <p className="text-xs text-muted">
-                  Showing {shownCount} of {jobs.length} jobs
-                </p>
+          // computer: the list on the left, the chosen job on the right. Phone: just the list.
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,27rem)_minmax(0,1fr)]">
+            <div className="space-y-3">
+              <div className={JOB_LIST}>
+                {jobs.slice(0, shownCount).map((job) => (
+                  <JobCard
+                    key={job.id}
+                    job={job}
+                    onToggleSave={toggleSave}
+                    busy={busyJobId === job.id}
+                    selected={job.id === selectedId}
+                    onSelect={(j) => setSelected(j.id)}
+                  />
+                ))}
               </div>
-            ) : null}
-            {jobs.some((job) => job.isDemo) ? (
-              <p className="pt-2 text-center text-xs text-muted">
-                Jobs marked &quot;Demo listing&quot; are sample data, not real vacancies.
-              </p>
-            ) : null}
+              {jobs.length > shownCount ? (
+                <div className="flex flex-col items-center gap-1.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setShown({ key: result?.key ?? "", count: shownCount + PAGE_SIZE })}
+                    className="btn btn-secondary btn-sm"
+                  >
+                    Show {Math.min(PAGE_SIZE, jobs.length - shownCount)} more
+                  </button>
+                  <p className="hint">
+                    Showing {shownCount} of {jobs.length} jobs
+                  </p>
+                </div>
+              ) : null}
+            </div>
+
+            <aside className="sticky top-6 hidden max-h-[calc(100svh-3rem)] overflow-y-auto rounded-xl border bg-card p-5 lg:block" aria-label="Selected job">
+              {selectedId !== null ? <JobDetailView id={selectedId} embedded onSavedChange={markSaved} /> : null}
+            </aside>
           </div>
         ) : (
           <div className="card flex flex-col items-center gap-3 p-10 text-center">
-            <SearchX size={36} className="text-muted" aria-hidden />
+            <SearchX className="size-8 text-muted-foreground" aria-hidden />
             <p className="font-medium">No jobs found</p>
-            <p className="text-sm text-muted">Try a different search, or clear a filter.</p>
+            <p className="text-sm text-muted-foreground">Try a different search, or clear a filter.</p>
             {filtersActive ? (
               <button type="button" onClick={clearFilters} className="btn btn-secondary btn-sm">
                 Clear filters

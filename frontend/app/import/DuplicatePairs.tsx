@@ -29,15 +29,15 @@ function salary(s: Summary) {
 
 function JobSide({ job }: { job: Summary }) {
   return (
-    <div className="min-w-0 flex-1 space-y-1 rounded-xl bg-surface-2 p-3 text-sm">
-      <Link href={`/jobs/${job.id}`} className="font-semibold hover:text-brand hover:underline">
+    <div className="min-w-0 flex-1 space-y-1 rounded-xl bg-muted p-3 text-sm">
+      <Link href={`/jobs/${job.id}`} className="font-semibold hover:text-primary hover:underline">
         {job.title}
       </Link>
-      <p className="text-muted">{job.company}</p>
-      <p className="text-muted">
+      <p className="text-muted-foreground">{job.company}</p>
+      <p className="text-muted-foreground">
         {job.location} · {job.deadline ? `apply by ${job.deadline}` : "no deadline"} · {salary(job)}
       </p>
-      <p className="text-xs text-muted">From: {job.sources.join(", ") || "—"}</p>
+      <p className="text-xs text-muted-foreground">From: {job.sources.join(", ") || "—"}</p>
       {job.applyUrl ? (
         <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" className="link inline-flex items-center gap-1 text-xs">
           Original <ExternalLink size={12} aria-hidden />
@@ -89,7 +89,7 @@ export default function DuplicatePairs() {
         <h2 className="section-title flex items-center gap-2">
           <CopyCheck size={18} aria-hidden /> Possible duplicate jobs
         </h2>
-        <p className="text-sm text-muted">
+        <p className="text-sm text-muted-foreground">
           These look like the same vacancy listed twice. Nothing is merged unless you choose to.
         </p>
       </div>
@@ -103,7 +103,7 @@ export default function DuplicatePairs() {
             <div className="flex flex-wrap gap-2">
               <span className="badge badge-blue">{pair.score}% alike</span>
               {pair.reasons.map((r) => (
-                <span key={r.text} className={`badge ${r.warning ? "badge-amber" : "badge-gray"}`}>
+                <span key={r.text} className={`badge whitespace-normal ${r.warning ? "badge-amber" : "badge-gray"}`}>
                   {r.warning ? <AlertTriangle size={12} aria-hidden /> : null}
                   {r.text}
                 </span>

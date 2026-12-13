@@ -1,169 +1,258 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Dark mode follows the "dark" class on <html> (set before the page paints, see app/layout.tsx):
+   your choice from the theme button, or your system's setting when you haven't chosen. */
+@custom-variant dark (&:is(.dark *));
 
 /* ============================================================
-   JobPulse design system
-   Colours are CSS variables so light and dark mode share every
-   class: change a colour here and the whole site follows.
+   JobPulse design system: shadcn/ui, "Neutral" theme (ui.shadcn.com/themes).
+   Colours are CSS variables, so light and dark mode share every class.
+   Two additions of our own: success (match, eligible) and warning (deadline soon).
    ============================================================ */
 
 :root {
-  --canvas: #f5f7fb; /* page background */
-  --surface: #ffffff; /* cards */
-  --surface-2: #f0f3f9; /* hover / subtle fill */
-  --line: #e2e7f0; /* borders */
-  --ink: #0f172a; /* main text */
-  --muted: #64748b; /* secondary text */
-  --brand: #2563eb;
-  --brand-strong: #1d4ed8;
-  --brand-soft: #e8f0ff;
-  --brand-ink: #1e40af;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+  --success: oklch(0.527 0.154 150.069); /* green-700 */
+  --success-soft: oklch(0.982 0.018 155.826); /* green-50 */
+  --warning: oklch(0.553 0.195 38.402); /* orange-700 */
+  --warning-soft: oklch(0.98 0.016 73.684); /* orange-50 */
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --canvas: #0b0e14;
-    --surface: #121722;
-    --surface-2: #1a2130;
-    --line: #253046;
-    --ink: #e6eaf2;
-    --muted: #94a3b8;
-    --brand: #3b82f6;
-    --brand-strong: #60a5fa;
-    --brand-soft: #142446;
-    --brand-ink: #93c5fd;
-  }
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.985 0 0);
+  --sidebar-primary-foreground: oklch(0.205 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+  --success: oklch(0.792 0.209 151.711); /* green-400 */
+  --success-soft: oklch(0.266 0.065 152.934); /* green-950 */
+  --warning: oklch(0.75 0.183 55.934); /* orange-400 */
+  --warning-soft: oklch(0.266 0.079 36.259); /* orange-950 */
 }
 
-/* Makes classes like bg-surface, text-muted, border-line, bg-brand available */
+/* Makes classes like bg-card, text-muted-foreground, border-border, bg-primary available */
 @theme inline {
-  --color-canvas: var(--canvas);
-  --color-surface: var(--surface);
-  --color-surface-2: var(--surface-2);
-  --color-line: var(--line);
-  --color-ink: var(--ink);
-  --color-muted: var(--muted);
-  --color-brand: var(--brand);
-  --color-brand-strong: var(--brand-strong);
-  --color-brand-soft: var(--brand-soft);
-  --color-brand-ink: var(--brand-ink);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-geist-sans);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
 }
 
-body {
-  background: var(--canvas);
-  color: var(--ink);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
 }
 
-/* ---------- reusable building blocks ---------- */
+/* ---------- reusable building blocks, drawn like shadcn/ui's components ---------- */
 @layer components {
-  /* page layout */
+  /* page layout (the menu takes the left side on computers) */
   .page {
-    @apply mx-auto w-full max-w-5xl px-4 py-8 sm:px-6;
+    @apply mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:py-8;
   }
   .page-narrow {
-    @apply mx-auto w-full max-w-3xl px-4 py-8 sm:px-6;
+    @apply mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 lg:py-8;
   }
   .page-title {
-    @apply text-2xl font-bold tracking-tight sm:text-3xl;
+    @apply text-2xl font-semibold tracking-tight;
   }
   .page-sub {
-    @apply mt-1 text-sm text-muted;
+    @apply mt-1 text-sm text-muted-foreground;
   }
   .section-title {
     @apply text-base font-semibold;
   }
 
-  /* cards */
+  /* cards (shadcn Card) */
   .card {
-    @apply rounded-2xl border border-line bg-surface shadow-sm;
+    @apply rounded-xl border bg-card text-card-foreground shadow-xs;
   }
   .card-hover {
-    @apply transition hover:-translate-y-0.5 hover:shadow-md;
+    @apply transition-colors hover:bg-accent/50;
   }
 
-  /* buttons */
+  /* buttons (shadcn Button: default / outline / ghost / destructive) */
   .btn {
-    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium whitespace-nowrap transition disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md px-4 text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50;
   }
   .btn-sm {
-    @apply rounded-lg px-3 py-1.5 text-sm;
+    @apply h-8 gap-1.5 px-3;
   }
   .btn-primary {
-    @apply bg-brand text-white shadow-sm hover:bg-brand-strong dark:hover:text-slate-900;
+    @apply bg-primary text-primary-foreground shadow-xs hover:bg-primary/90;
   }
   .btn-secondary {
-    @apply border border-line bg-surface text-ink hover:bg-surface-2;
+    @apply border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50;
   }
   .btn-ghost {
-    @apply text-ink hover:bg-surface-2;
+    @apply hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50;
   }
   .btn-danger {
-    @apply border border-red-300 bg-surface text-red-600 hover:bg-red-50 dark:border-red-500/40 dark:text-red-400 dark:hover:bg-red-500/10;
+    @apply border border-destructive/40 bg-background text-destructive shadow-xs hover:bg-destructive/10 dark:bg-input/30;
   }
 
-  /* form controls */
+  /* form controls (shadcn Input) */
   .input {
-    @apply w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/30 focus:outline-none disabled:opacity-60;
+    @apply w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-1.5 text-sm shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30;
+  }
+  select.input,
+  input.input {
+    @apply h-9;
+  }
+  select.input option {
+    @apply bg-popover text-popover-foreground;
   }
   .label {
-    @apply mb-1 flex flex-wrap items-center justify-between gap-2 text-sm font-medium;
+    @apply mb-1.5 flex flex-wrap items-center justify-between gap-2 text-sm font-medium;
   }
   .hint {
-    @apply text-xs text-muted;
+    @apply text-xs text-muted-foreground;
   }
+  /* toggle chips (shadcn Toggle, outline) */
   .chip {
-    @apply cursor-pointer rounded-full border border-line bg-surface px-3 py-1 text-sm transition hover:bg-surface-2;
+    @apply inline-flex h-8 cursor-pointer items-center rounded-full border bg-background px-3 text-sm shadow-xs transition-colors hover:bg-accent dark:bg-input/30;
   }
   .chip-active {
-    @apply border-brand bg-brand text-white hover:bg-brand-strong;
+    @apply border-primary bg-primary text-primary-foreground hover:bg-primary/90 dark:bg-primary;
   }
 
-  /* small coloured labels */
+  /* small labels (shadcn Badge) */
   .badge {
-    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap;
+    @apply inline-flex items-center gap-1 rounded-md border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap;
   }
   .badge-gray {
-    @apply bg-slate-100 text-slate-700 dark:bg-slate-500/15 dark:text-slate-300;
+    @apply bg-secondary text-secondary-foreground;
   }
   .badge-blue {
-    @apply bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300;
+    @apply bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300;
   }
   .badge-green {
-    @apply bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300;
+    @apply bg-success-soft text-success;
   }
   .badge-red {
-    @apply bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300;
+    @apply bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300;
   }
   .badge-amber {
-    @apply bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300;
+    @apply bg-warning-soft text-warning;
   }
   .badge-purple {
-    @apply bg-violet-100 text-violet-800 dark:bg-violet-500/15 dark:text-violet-300;
+    @apply bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300;
   }
   .badge-orange {
-    @apply bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300;
+    @apply bg-warning-soft text-warning;
   }
 
-  /* message boxes */
+  /* message boxes (shadcn Alert) */
   .alert {
-    @apply rounded-xl border px-4 py-3 text-sm;
+    @apply rounded-lg border px-4 py-3 text-sm;
   }
   .alert-success {
-    @apply border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200;
+    @apply border-success/30 bg-success-soft text-success;
   }
   .alert-error {
-    @apply border-red-200 bg-red-50 text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200;
+    @apply border-destructive/30 bg-destructive/10 text-destructive;
   }
   .alert-warn {
-    @apply border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200;
+    @apply border-warning/30 bg-warning-soft text-warning;
   }
   .alert-info {
-    @apply border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200;
+    @apply bg-card text-card-foreground;
   }
 
   .link {
-    @apply font-medium text-brand underline-offset-4 hover:underline;
+    @apply font-medium text-foreground underline underline-offset-4 hover:text-muted-foreground;
   }
 }

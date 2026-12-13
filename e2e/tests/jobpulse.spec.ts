@@ -35,7 +35,7 @@ test("first visit: create the owner account", async () => {
 
   await page.getByLabel("Repeat password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Find your next job" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Find jobs" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Frontend Developer" })).toBeVisible();
 });
 
@@ -49,7 +49,7 @@ test("filter jobs by category and search", async () => {
   await expect(page.getByRole("link", { name: "Senior Officer (IT)" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Frontend Developer" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Clear filters" }).first().click();
+  await page.getByRole("button", { name: "Clear", exact: true }).first().click();
   await page.getByLabel("Search by job title or company").fill("python");
   await expect(page.getByRole("link", { name: "Python Developer Intern" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Backend Developer" })).toHaveCount(0);
@@ -94,7 +94,7 @@ test("open a job, AI explanation fails politely, save it", async () => {
 
 test("the saved job is in My applications", async () => {
   await page.goto("/saved");
-  await expect(page.getByRole("heading", { name: "My applications" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Applications", level: 1 })).toBeVisible();
   await expect(page.getByText("Python Developer Intern")).toBeVisible();
 });
 
@@ -124,7 +124,7 @@ test("log out, wrong password, log back in", async () => {
 
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("heading", { name: "Find your next job" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Find jobs" })).toBeVisible();
 
   // still the same account: the saved job is still there
   await page.goto("/saved");

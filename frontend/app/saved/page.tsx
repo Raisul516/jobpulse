@@ -1,20 +1,26 @@
 "use client";
 
-// "My applications": every job you saved, with its status, notes and deadline.
+// Applications: every job you saved, as a board with one column per status (Saved → Applied → Interview → Offer).
+// Move a card with its status menu. On phones the columns scroll sideways.
 import { BookmarkPlus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import DeadlineBadge, { daysLeft } from "../components/DeadlineBadge";
+import { daysLeft } from "../components/DeadlineBadge";
 import { api } from "../lib/api";
-import { APPLICATION_STATUSES, ApplicationStatus, SavedJob, STATUS_COLORS, STATUS_LABELS } from "../lib/saved";
+import { APPLICATION_STATUSES, ApplicationStatus, SavedJob } from "../lib/saved";
 import SavedJobRow from "./SavedJobRow";
 
-type Filter = "all" | ApplicationStatus;
+const COLUMN_TITLES: Record<ApplicationStatus, string> = {
+  saved: "Saved",
+  applied: "Applied",
+  interview: "Interview",
+  offer: "Offer",
+  rejected: "Rejected",
+};
 
 export default function SavedPage() {
   const [items, setItems] = useState<SavedJob[] | null>(null);
   const [error, setError] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -49,83 +55,62 @@ export default function SavedPage() {
 
   if (!items) {
     return (
-      <main className="page-narrow space-y-4">
-        <div className="h-8 w-56 animate-pulse rounded-lg bg-surface-2" />
+      <main className="page space-y-4">
+        <div className="h-8 w-56 animate-pulse rounded-lg bg-muted" />
         <div className="card h-40 animate-pulse" />
       </main>
     );
   }
 
-  const counts = Object.fromEntries(
-    APPLICATION_STATUSES.map((s) => [s, items.filter((i) => i.status === s).length])
-  ) as Record<ApplicationStatus, number>;
-
   // Saved but not applied, and the deadline is within 3 days: the ones to act on today.
-  const dueSoon = items.filter(
-    (i) => i.status === "saved" && i.job.deadline && daysLeft(i.job.deadline) >= 0 && daysLeft(i.job.deadline) <= 3
-  );
-
-  const visible = filter === "all" ? items : items.filter((i) => i.status === filter);
+  const dueSoon = items.filter((i) => i.status === "saved" && i.job.deadline && daysLeft(i.job.deadline) >= 0 && daysLeft(i.job.deadline) <= 3).length;
 
   return (
-    <main className="page-narrow space-y-6">
+    <main className="mx-auto flex w-full max-w-[90rem] flex-col gap-6 px-4 py-6 sm:px-6 lg:py-8">
       <div>
-        <h1 className="page-title">My applications</h1>
-        <p className="page-sub">Jobs you saved, nearest deadline first. Change the status as you go.</p>
+        <h1 className="page-title">Applications</h1>
+        <p className="page-sub">Jobs you saved, nearest deadline first. Move a card when its status changes.</p>
       </div>
 
       {items.length === 0 ? (
         <div className="card flex flex-col items-center gap-3 p-10 text-center">
-          <BookmarkPlus size={36} className="text-muted" aria-hidden />
+          <BookmarkPlus className="size-8 text-muted-foreground" aria-hidden />
           <p className="font-medium">Nothing saved yet</p>
-          <p className="text-sm text-muted">Press Save on a job you like and track it here until you get the offer.</p>
+          <p className="text-sm text-muted-foreground">Press Save on a job you like and track it here until you get the offer.</p>
           <Link href="/" className="btn btn-primary btn-sm">
             Browse jobs
           </Link>
         </div>
       ) : (
         <>
-          {dueSoon.length > 0 ? (
-            <section className="alert alert-error">
-              <h2 className="font-semibold">Apply soon — deadline in 3 days or less</h2>
-              <ul className="list-disc ml-5 text-sm mt-1">
-                {dueSoon.map((i) => (
-                  <li key={i.job.id}>
-                    {i.job.title} at {i.job.company} — <DeadlineBadge deadline={i.job.deadline} />
-                  </li>
-                ))}
-              </ul>
-            </section>
+          {dueSoon > 0 ? (
+            <p className="alert alert-warn">
+              {dueSoon} saved job{dueSoon === 1 ? " closes" : "s close"} in 3 days or less. Apply soon.
+            </p>
           ) : null}
 
-          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter by status">
-            {(["all", ...APPLICATION_STATUSES] as Filter[]).map((f) => {
-              const count = f === "all" ? items.length : counts[f];
-              const active = filter === f;
+          <div className="-mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 xl:grid xl:grid-cols-5 xl:overflow-visible">
+            {APPLICATION_STATUSES.map((status) => {
+              const column = items.filter((i) => i.status === status);
               return (
-                <button
-                  key={f}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setFilter(f)}
-                  className={active ? "chip chip-active" : f === "all" ? "chip" : `chip border-transparent ${STATUS_COLORS[f]}`}
-                >
-                  {f === "all" ? "All" : STATUS_LABELS[f].split(" —")[0]} ({count})
-                </button>
+                <section key={status} className="w-72 shrink-0 snap-start rounded-xl border bg-muted/40 p-3 xl:w-auto" aria-label={COLUMN_TITLES[status]}>
+                  <h2 className="mb-3 flex items-center justify-between px-1 text-sm font-medium">
+                    {COLUMN_TITLES[status]}
+                    <span className="badge badge-gray">{column.length}</span>
+                  </h2>
+                  {column.length ? (
+                    <ul className="space-y-2">
+                      {column.map((item) => (
+                        <SavedJobRow key={item.job.id} item={item} onChange={replaceItem} onRemove={removeItem} />
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="px-1 pb-1 text-xs text-muted-foreground">No jobs here.</p>
+                  )}
+                </section>
               );
             })}
           </div>
-
-          {visible.length === 0 ? (
-            <p className="text-sm text-muted">No jobs with this status.</p>
-          ) : (
-            <ul className="space-y-4">
-              {visible.map((item) => (
-                <SavedJobRow key={item.job.id} item={item} onChange={replaceItem} onRemove={removeItem} />
-              ))}
-            </ul>
-          )}
         </>
       )}
     </main>

@@ -30,7 +30,7 @@ export default function AiExplain({ jobId }: { jobId: number }) {
     <section className="card space-y-3 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="section-title flex items-center gap-2">
-          <WandSparkles size={18} className="text-brand" aria-hidden />
+          <WandSparkles size={18} className="text-primary" aria-hidden />
           Does this job fit me?
         </h2>
         {!text ? (
@@ -46,7 +46,7 @@ export default function AiExplain({ jobId }: { jobId: number }) {
           <p className="hint">Written by AI ({model}) from this job text and your CV profile. It can be wrong — check the original post.</p>
         </>
       ) : !error ? (
-        <p className="text-sm text-muted">Get a short AI summary of what matches your CV, what&apos;s missing, and a tip for applying.</p>
+        <p className="text-sm text-muted-foreground">Get a short AI summary of what matches your CV, what&apos;s missing, and a tip for applying.</p>
       ) : null}
       {error ? <p className="alert alert-error">{error}</p> : null}
     </section>

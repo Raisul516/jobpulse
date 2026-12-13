@@ -48,7 +48,7 @@ function AuthForm({ mode, onDone }: { mode: "setup" | "login"; onDone: () => voi
         <div className="flex flex-col items-center gap-2 text-center">
           <Image src="/icon-192.png" alt="" width={48} height={48} className="rounded-xl" />
           <h1 className="text-xl font-bold">{mode === "setup" ? "Create your JobPulse account" : "Log in to JobPulse"}</h1>
-          <p className="text-sm text-muted">
+          <p className="text-sm text-muted-foreground">
             {mode === "setup"
               ? "Your CV, applications and preferences will be linked to this account. Only you can sign up."
               : "Your personal job tracker."}
@@ -149,7 +149,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   }
   if (!status) {
     return (
-      <main className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-20 text-center text-muted">
+      <main className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-20 text-center text-muted-foreground">
         <Loader2 className="animate-spin" aria-label="Loading" />
         {slow ? <p className="text-sm">Waking up the server. This can take about a minute.</p> : null}
       </main>

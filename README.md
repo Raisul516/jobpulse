@@ -6,7 +6,7 @@ Personal job-intelligence and alert app for Bangladesh. See [documentation/roadm
 
 | Folder | What it is |
 |---|---|
-| `frontend/` | Next.js web app (port 3000) |
+| `frontend/` | Next.js web app (port 3000), styled with shadcn/ui (Neutral theme, light and dark) |
 | `backend/` | Express + TypeScript REST API (port 4000) |
 | `ai-service/` | Python + FastAPI: reads CVs and makes embeddings (port 8000, this computer only) |
 | `documentation/` | Plan and decisions |
@@ -227,7 +227,7 @@ API:
 
 **bdjobs.com is not collected** (removed 2026-12-12): its robots.txt allows named search engines only and closes the whole site to every other bot. An earlier version of JobPulse read its newest-jobs page because only part of that file had been read. Collecting from it again needs written permission from bdjobs.
 
-**Sites checked and NOT collected automatically** (2026-12-11): nextjobz.com.bd (Terms forbid automated scraping without written permission), skill.jobs (Terms forbid aggregating or copying content), chakri.com (down), alljobs.teletalk.com.bd (needs written permission). You can still paste a single job link from these on "Add from link" — pages with schema.org `JobPosting` data (e.g. nextjobz) are read in full.
+**Sites checked and NOT collected automatically** (2026-12-11): nextjobz.com.bd (Terms forbid automated scraping without written permission), skill.jobs (Terms forbid aggregating or copying content), chakri.com (down), alljobs.teletalk.com.bd (needs written permission). You can still paste a single job link from these on "Add a job from a link" — pages with schema.org `JobPosting` data (e.g. nextjobz) are read in full.
 
 Other boards looked at on 2026-12-13: Remotive (robots.txt closes `/api/`), Arbeitnow (focused on Germany, not tried), Jobicy (its API rules allow it, but only about 40 jobs a week fit Bangladesh and nearly all are senior), ReliefWeb (NGO jobs; needs an approved app name first, see https://apidoc.reliefweb.int/).
 

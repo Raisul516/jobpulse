@@ -59,7 +59,7 @@ export default function CoverLetter({ jobId, jobTitle, company }: { jobId: numbe
   return (
     <section className="card space-y-4 p-5">
       <h2 className="section-title flex items-center gap-2">
-        <FileText size={18} className="text-brand" aria-hidden />
+        <FileText size={18} className="text-primary" aria-hidden />
         Cover letter
       </h2>
 

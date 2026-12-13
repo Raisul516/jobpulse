@@ -1,9 +1,11 @@
 "use client";
 
-// One saved job: status dropdown, notes, deadline and remove button.
+// One saved job as a card on the Applications board: move it to another column, keep notes, or remove it.
+import { ExternalLink, StickyNote, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
-import DeadlineBadge from "../components/DeadlineBadge";
-import { formatSalary } from "../components/JobCard";
+import { cn } from "@/lib/utils";
+import { daysLeft } from "../components/DeadlineBadge";
 import { APPLICATION_STATUSES, ApplicationStatus, saveJob, SavedJob, STATUS_LABELS, unsaveJob } from "../lib/saved";
 
 type Props = {
@@ -13,12 +15,25 @@ type Props = {
 };
 
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+// The one date that matters for this card: the deadline while you haven't applied, then when you applied.
+function When({ item }: { item: SavedJob }) {
+  const { job } = item;
+  if (item.status === "saved") {
+    if (!job.deadline) return null;
+    const days = daysLeft(job.deadline);
+    const text = days < 0 ? "Deadline passed" : days === 0 ? "Last day today" : `Closes in ${days} day${days === 1 ? "" : "s"}`;
+    return <span className={cn("badge font-normal", days >= 0 && days <= 3 ? "badge-amber" : "badge-gray")}>{text}</span>;
+  }
+  return item.appliedAt ? <span className="text-xs text-muted-foreground">Applied {formatDate(item.appliedAt)}</span> : null;
 }
 
 export default function SavedJobRow({ item, onChange, onRemove }: Props) {
   const { job } = item;
   const [notes, setNotes] = useState(item.notes ?? "");
+  const [notesOpen, setNotesOpen] = useState(Boolean(item.notes));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -54,47 +69,22 @@ export default function SavedJobRow({ item, onChange, onRemove }: Props) {
   const notesChanged = notes.trim() !== (item.notes ?? "");
 
   return (
-    <li className="card p-5 space-y-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-semibold">{job.title}</h2>
-          <p>{job.company}</p>
-          <p className="text-sm">
-            {job.location} · {job.jobType} · {job.category} · Salary: {formatSalary(job)}
-          </p>
-        </div>
-        <div className="flex flex-col items-end gap-1">
-          <DeadlineBadge deadline={job.deadline} muted={item.status !== "saved"} />
-          {job.status !== "open" ? <span className="text-xs text-muted">Listing {job.status}</span> : null}
-        </div>
+    <li className="space-y-2.5 rounded-lg border bg-background p-3 shadow-xs">
+      <div>
+        <Link href={`/jobs/${job.id}`} className="text-sm leading-snug font-medium hover:underline underline-offset-4">
+          {job.title}
+        </Link>
+        <p className="truncate text-xs text-muted-foreground">
+          {job.company} · {job.location}
+        </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-sm">
-          Status
-          <select
-            value={item.status}
-            disabled={busy}
-            onChange={(e) => update({ status: e.target.value as ApplicationStatus }, "Status updated")}
-            className="input w-auto py-1"
-          >
-            {APPLICATION_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {STATUS_LABELS[s]}
-              </option>
-            ))}
-          </select>
-        </label>
-        {item.appliedAt ? <span className="text-sm text-muted">Applied on {formatDate(item.appliedAt)}</span> : null}
-        {job.applyUrl ? (
-          <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" className="text-sm link">
-            Apply / view original ↗
-          </a>
-        ) : null}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <When item={item} />
+        {job.status !== "open" ? <span className="badge badge-gray font-normal">Listing {job.status}</span> : null}
       </div>
 
-      <label className="block text-sm">
-        Notes
+      {notesOpen ? (
         <textarea
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
@@ -102,19 +92,44 @@ export default function SavedJobRow({ item, onChange, onRemove }: Props) {
           onBlur={() => notesChanged && update({ notes }, "Notes saved")}
           rows={2}
           maxLength={2000}
-          placeholder="e.g. Sent CV on 20 Nov, contact: HR team, interview prep…"
-          className="input mt-1"
+          aria-label={`Notes for ${job.title}`}
+          placeholder="Sent CV on 20 Nov, contact: HR team…"
+          className="input text-xs"
         />
-      </label>
+      ) : null}
 
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <button type="button" onClick={remove} disabled={busy} className="btn btn-secondary btn-sm">
-          Remove
+      <div className="flex items-center gap-1">
+        <select
+          value={item.status}
+          disabled={busy}
+          onChange={(e) => update({ status: e.target.value as ApplicationStatus }, "Moved")}
+          aria-label={`Status of ${job.title}`}
+          className="input h-7 w-auto flex-1 px-2 text-xs"
+        >
+          {APPLICATION_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {STATUS_LABELS[s]}
+            </option>
+          ))}
+        </select>
+        {!notesOpen ? (
+          <button type="button" onClick={() => setNotesOpen(true)} className="btn btn-ghost size-7 p-0 text-muted-foreground" title="Add notes" aria-label={`Add notes for ${job.title}`}>
+            <StickyNote className="size-3.5" aria-hidden />
+          </button>
+        ) : null}
+        {job.applyUrl ? (
+          <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost size-7 p-0 text-muted-foreground" title="Open the original post" aria-label={`Open the original post for ${job.title}`}>
+            <ExternalLink className="size-3.5" aria-hidden />
+          </a>
+        ) : null}
+        <button type="button" onClick={remove} disabled={busy} className="btn btn-ghost size-7 p-0 text-muted-foreground hover:text-destructive" title="Remove" aria-label={`Remove ${job.title}`}>
+          <Trash2 className="size-3.5" aria-hidden />
         </button>
-        {busy ? <span>Saving…</span> : null}
-        {message && !busy ? <span className="text-emerald-600 dark:text-emerald-400">{message} ✓</span> : null}
-        {error ? <span className="text-red-600">{error}</span> : null}
       </div>
+
+      {busy ? <p className="hint">Saving…</p> : null}
+      {message && !busy ? <p className="text-xs text-success">{message} ✓</p> : null}
+      {error ? <p className="text-xs text-destructive">{error}</p> : null}
     </li>
   );
 }

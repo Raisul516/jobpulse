@@ -105,8 +105,8 @@ export default function ImportPage() {
                 <li key={p.id} className="card flex flex-wrap items-center justify-between gap-2 p-4">
                   <span className="break-all">
                     {p.extracted?.title?.value ?? "Untitled"}
-                    <span className="block text-xs text-muted">{p.sourceUrl}</span>
-                    {p.reviewReason ? <span className="block text-xs text-blue-700">{p.reviewReason}</span> : null}
+                    <span className="block text-xs text-muted-foreground">{p.sourceUrl}</span>
+                    {p.reviewReason ? <span className="block text-xs text-foreground">{p.reviewReason}</span> : null}
                   </span>
                   <button type="button" onClick={() => openPending(p.id)} className="btn btn-secondary btn-sm">
                     Review

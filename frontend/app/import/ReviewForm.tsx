@@ -40,10 +40,10 @@ function initialValues(extracted: ExtractedJob | null, sourceUrl: string): FormV
 }
 
 const HINTS: Record<FoundBy | "missing", { text: string; className: string }> = {
-  structured: { text: "Found in the page's job data", className: "text-green-700" },
-  meta: { text: "From the page title — please check", className: "text-amber-700" },
-  text: { text: "Guessed from the text — check carefully", className: "text-amber-700" },
-  missing: { text: "Not found — please fill in", className: "text-red-700" },
+  structured: { text: "Found in the page's job data", className: "text-success" },
+  meta: { text: "From the page title — please check", className: "text-warning" },
+  text: { text: "Guessed from the text — check carefully", className: "text-warning" },
+  missing: { text: "Not found — please fill in", className: "text-destructive" },
 };
 
 function Hint({ foundBy }: { foundBy?: FoundBy }) {
@@ -158,7 +158,7 @@ export default function ReviewForm({ item, onDone }: Props) {
         min={type === "number" ? 0 : undefined}
         className={inputClass}
       />
-      {errorFor(name) ? <span className="text-sm text-red-600">{errorFor(name)}</span> : null}
+      {errorFor(name) ? <span className="text-sm text-destructive">{errorFor(name)}</span> : null}
     </label>
   );
 
@@ -182,7 +182,7 @@ export default function ReviewForm({ item, onDone }: Props) {
           </option>
         ))}
       </select>
-      {errorFor(name) ? <span className="text-sm text-red-600">{errorFor(name)}</span> : null}
+      {errorFor(name) ? <span className="text-sm text-destructive">{errorFor(name)}</span> : null}
     </label>
   );
 
@@ -211,7 +211,7 @@ export default function ReviewForm({ item, onDone }: Props) {
       ) : null}
 
       {duplicates.length > 0 ? (
-        <fieldset className="rounded-xl border border-amber-300 p-4 space-y-2 dark:border-amber-500/40">
+        <fieldset className="rounded-xl border border-warning/40 p-4 space-y-2">
           <legend className="px-1 font-medium">This might already be in JobPulse</legend>
           <label className="flex gap-2">
             <input type="radio" checked={selected === "new"} onChange={() => setChoice("new")} />
@@ -223,7 +223,7 @@ export default function ReviewForm({ item, onDone }: Props) {
               <span>
                 Same as <strong>{d.title}</strong> at {d.company}
                 {d.deadline ? ` (deadline ${d.deadline})` : ""}
-                <span className="block text-xs text-muted">{d.reason}</span>
+                <span className="block text-xs text-muted-foreground">{d.reason}</span>
               </span>
             </label>
           ))}
@@ -255,7 +255,7 @@ export default function ReviewForm({ item, onDone }: Props) {
         </label>
       </div>
 
-      {error ? <p className="text-red-600">{error}</p> : null}
+      {error ? <p className="text-destructive">{error}</p> : null}
 
       <div className="flex flex-wrap gap-3">
         <button type="submit" disabled={saving} className="btn btn-primary">
