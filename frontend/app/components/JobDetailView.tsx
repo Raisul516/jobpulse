@@ -2,8 +2,9 @@
 
 // Everything JobPulse knows about one vacancy: why it fits you, eligibility, what would raise the score,
 // AI help, the requirements it read, the full text and every site it was found on.
-// Used on the job's own page (/jobs/[id]) and in the side pane of the Jobs page (embedded).
-import { ArrowLeft, Bookmark, BookmarkCheck, ExternalLink, Maximize2, ShieldAlert, ShieldCheck, ShieldQuestion } from "lucide-react";
+// Used on the job's own page (/jobs/[id]), and as a short summary in the side pane of the Jobs page (embedded):
+// the pane shows the header, why it fits and eligibility, with "View full page" on top for everything else.
+import { ArrowLeft, ArrowUpRight, Bookmark, BookmarkCheck, ExternalLink, ShieldAlert, ShieldCheck, ShieldQuestion } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -122,7 +123,14 @@ export default function JobDetailView({ id, embedded = false, onSavedChange }: P
     }
   }
 
-  const back = embedded ? null : (
+  const back = embedded ? (
+    <div className="flex items-center justify-between gap-2 border-b pb-3">
+      <span className="text-xs font-medium text-muted-foreground">Summary</span>
+      <Link href={`/jobs/${key}`} className="btn btn-secondary btn-sm">
+        View full page <ArrowUpRight className="size-4" aria-hidden />
+      </Link>
+    </div>
+  ) : (
     <Link href="/" className="btn btn-ghost btn-sm -ml-3 text-muted-foreground">
       <ArrowLeft className="size-4" aria-hidden /> Back to jobs
     </Link>
@@ -192,11 +200,6 @@ export default function JobDetailView({ id, embedded = false, onSavedChange }: P
               {job.savedStatus === "saved" ? "Saved" : "Save"}
             </button>
           )}
-          {embedded ? (
-            <Link href={`/jobs/${job.id}`} className="btn btn-ghost text-muted-foreground">
-              <Maximize2 className="size-4" aria-hidden /> Open full page
-            </Link>
-          ) : null}
         </div>
         {saveError ? <p className="alert alert-error">{saveError}</p> : null}
       </section>
@@ -253,6 +256,28 @@ export default function JobDetailView({ id, embedded = false, onSavedChange }: P
         </div>
       ) : null}
 
+      {embedded ? (
+        <>
+          {job.description ? (
+            <Section title="About the job">
+              <p className="line-clamp-6 text-sm leading-relaxed whitespace-pre-line text-muted-foreground">{job.description}</p>
+            </Section>
+          ) : null}
+          <Link href={`/jobs/${job.id}`} className="btn btn-secondary w-full">
+            Full text, skills to add, AI help and cover letter <ArrowUpRight className="size-4" aria-hidden />
+          </Link>
+        </>
+      ) : (
+        <FullDetails job={job} improvement={improvement} reqLines={reqLines} sources={sources} />
+      )}
+    </div>
+  );
+}
+
+// The rest of the job's own page
+function FullDetails({ job, improvement, reqLines, sources }: { job: Job; improvement: JobImprovement | null; reqLines: string[]; sources: FoundOn[] }) {
+  return (
+    <>
       {improvement ? <JobImprove improvement={improvement} /> : null}
 
       {/* ----- AI explanation (RAG) and cover letter ----- */}
@@ -305,6 +330,6 @@ export default function JobDetailView({ id, embedded = false, onSavedChange }: P
           <p className="text-sm text-muted-foreground">{job.isDemo ? "Demo listing — not from a real site." : "No source recorded."}</p>
         )}
       </Section>
-    </div>
+    </>
   );
 }

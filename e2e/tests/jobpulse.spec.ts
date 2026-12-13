@@ -77,7 +77,11 @@ test("career fields: choose one, it suggests and filters jobs", async () => {
 });
 
 test("open a job, AI explanation fails politely, save it", async () => {
+  // on a computer the job opens as a summary next to the list; the AI help is on its full page
   await page.getByRole("link", { name: "Python Developer Intern" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Python Developer Intern" })).toBeVisible();
+  await page.getByRole("link", { name: "View full page" }).click();
+  await expect(page).toHaveURL(/\/jobs\/\d+$/);
   await expect(page.getByRole("heading", { level: 1, name: "Python Developer Intern" })).toBeVisible();
 
   // the test has no AI service running: the page must say so instead of breaking

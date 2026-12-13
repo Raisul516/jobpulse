@@ -56,12 +56,43 @@ function JobsSkeleton() {
   );
 }
 
-function Stat({ label, value, warn = false }: { label: string; value: string | number; warn?: boolean }) {
+type View = "all" | "matches" | "eligible" | "closing";
+
+const VIEW_FILTERS: Record<View, (job: Job) => boolean> = {
+  all: () => true,
+  matches: (j) => Boolean(j.match?.isMatch),
+  eligible: (j) => j.match?.eligibility?.status === "pass",
+  closing: (j) => {
+    if (!j.deadline) return false;
+    const d = daysLeft(j.deadline);
+    return d >= 0 && d <= 7;
+  },
+};
+
+const VIEW_TITLES: Record<View, string> = {
+  all: "Find jobs",
+  matches: "My matches",
+  eligible: "Jobs you're eligible for",
+  closing: "Closing this week",
+};
+
+type StatProps = { label: string; value: string | number; warn?: boolean; active: boolean; onClick: () => void; disabled?: boolean };
+
+function Stat({ label, value, warn = false, active, onClick, disabled = false }: StatProps) {
   return (
-    <div className="card px-3 py-2.5 sm:px-4 sm:py-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn("mt-0.5 text-xl font-semibold tabular-nums sm:mt-1 sm:text-2xl", warn && "text-warning")}>{value}</p>
-    </div>
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-pressed={active}
+      className={cn(
+        "card px-3 py-2.5 text-left transition-colors hover:bg-accent/60 disabled:cursor-not-allowed disabled:opacity-60 sm:px-4 sm:py-3",
+        active && "border-primary ring-1 ring-primary"
+      )}
+    >
+      <span className="block text-xs text-muted-foreground">{label}</span>
+      <span className={cn("mt-0.5 block text-xl font-semibold tabular-nums sm:mt-1 sm:text-2xl", warn && "text-warning")}>{value}</span>
+    </button>
   );
 }
 
@@ -75,15 +106,18 @@ function JobsPage() {
   const [fields, setFields] = useState<FieldsResponse | null>(null);
   // Best match first, so the jobs that suit you are on top. Without a CV or preferences it's the same as newest first.
   const [sort, setSort] = useState(() => query.get("sort") ?? "best-match");
-  // "Only my matches" is part of the address, so the menu's "My matches" link and this page always agree
+  // Which quick view the number boxes show (all / matches / eligible / closing this week). It is part of the
+  // address, so the menu's "My matches" link (/?matchesOnly=true) and this page always agree.
   const router = useRouter();
   const pathname = usePathname();
-  const matchesOnly = query.get("matchesOnly") === "true";
-  function setMatchesOnly(on: boolean) {
-    const next = new URLSearchParams(query.toString());
-    if (on) next.set("matchesOnly", "true");
-    else next.delete("matchesOnly");
-    const qs = next.toString();
+  const view: View = query.get("matchesOnly") === "true" ? "matches" : query.get("show") === "eligible" ? "eligible" : query.get("show") === "closing" ? "closing" : "all";
+  function setView(next: View) {
+    const q = new URLSearchParams(query.toString());
+    q.delete("matchesOnly");
+    q.delete("show");
+    if (next === "matches") q.set("matchesOnly", "true");
+    else if (next !== "all") q.set("show", next);
+    const qs = q.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }
   // the job open in the side pane (computer); the first job until you pick one
@@ -107,13 +141,13 @@ function JobsPage() {
   if (category !== "All") params.set("category", category);
   if (field !== "All") params.set("field", field);
   params.set("sort", sort);
-  if (matchesOnly) params.set("matchesOnly", "true");
   const requestPath = `/api/jobs?${params.toString()}`;
   const requestKey = `${requestPath}#${reloadKey}`; // reloadKey forces a retry with the same URL
 
   // "Loading" = the last finished request isn't the one we want now.
   const loading = result?.key !== requestKey;
-  const jobs = result?.jobs ?? [];
+  const allJobs = result?.jobs ?? [];
+  const jobs = allJobs.filter(VIEW_FILTERS[view]);
   const shownCount = shown.key === result?.key ? shown.count : PAGE_SIZE;
   const error = loading ? "" : result.error;
   // Keep the last known answer while a new request loads, so the hint doesn't flicker.
@@ -196,20 +230,15 @@ function JobsPage() {
     setJobType("All");
     setCategory("All");
     setField("All");
-    setMatchesOnly(false);
+    setView("all");
   }
 
-  const showInitialLoading = loading && jobs.length === 0 && !error;
-  const matchCount = jobs.filter((j) => j.match?.isMatch).length;
-  const eligibleCount = jobs.filter((j) => j.match?.eligibility?.status === "pass").length;
-  const closingSoon = jobs.filter((j) => {
-    if (!j.deadline) return false;
-    const d = daysLeft(j.deadline);
-    return d >= 0 && d <= 7;
-  }).length;
+  const showInitialLoading = loading && allJobs.length === 0 && !error;
+  const count = (v: View) => (showInitialLoading ? "…" : allJobs.filter(VIEW_FILTERS[v]).length);
+  const closingSoon = allJobs.filter(VIEW_FILTERS.closing).length;
   const selectedId = picked !== null && jobs.some((j) => j.id === picked) ? picked : (jobs[0]?.id ?? null);
   const activeFilterCount = [location !== "All", jobType !== "All", category !== "All", field !== "All"].filter(Boolean).length;
-  const filtersActive = search || location !== "All" || jobType !== "All" || category !== "All" || field !== "All" || matchesOnly;
+  const filtersActive = search || location !== "All" || jobType !== "All" || category !== "All" || field !== "All" || view !== "all";
   // in the order of "active": strongest in your CV first
   const myFields = fields?.active.flatMap((id) => fields.all.find((f) => f.id === id) ?? []) ?? [];
 
@@ -217,7 +246,7 @@ function JobsPage() {
     <main className="mx-auto flex w-full max-w-[90rem] flex-1 flex-col gap-5 px-4 py-6 sm:px-6 lg:py-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="page-title">{matchesOnly ? "My matches" : "Find jobs"}</h1>
+          <h1 className="page-title">{VIEW_TITLES[view]}</h1>
           <p className="page-sub">Jobs from your sources, sorted by how well they fit your CV.</p>
         </div>
         <div className="relative w-full sm:w-80">
@@ -234,10 +263,11 @@ function JobsPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label={filtersActive ? "Jobs shown" : "Open jobs"} value={showInitialLoading ? "…" : jobs.length} />
-        <Stat label="Match you" value={showInitialLoading ? "…" : matchCount} />
-        <Stat label="You're eligible for" value={showInitialLoading ? "…" : eligibleCount} />
-        <Stat label="Deadline this week" value={showInitialLoading ? "…" : closingSoon} warn={closingSoon > 0} />
+        {/* Each box is also a button: click to see only those jobs, click again (or "All jobs") to see everything */}
+        <Stat label={search || activeFilterCount ? "Jobs found" : "All jobs"} value={count("all")} active={view === "all"} onClick={() => setView("all")} />
+        <Stat label="Match you" value={count("matches")} active={view === "matches"} onClick={() => setView(view === "matches" ? "all" : "matches")} disabled={!hasPreferences} />
+        <Stat label="You're eligible for" value={count("eligible")} active={view === "eligible"} onClick={() => setView(view === "eligible" ? "all" : "eligible")} disabled={!hasPreferences} />
+        <Stat label="Deadline this week" value={count("closing")} warn={closingSoon > 0} active={view === "closing"} onClick={() => setView(view === "closing" ? "all" : "closing")} />
       </div>
 
       {!hasPreferences ? (
@@ -276,15 +306,6 @@ function JobsPage() {
           <button type="button" onClick={() => setFiltersOpen((o) => !o)} aria-expanded={filtersOpen} className={cn("chip sm:hidden", filtersOpen && "bg-accent")}>
             <SlidersHorizontal className="mr-1.5 size-3.5" aria-hidden />
             Filters{activeFilterCount ? ` (${activeFilterCount})` : ""}
-          </button>
-          <button
-            type="button"
-            onClick={() => setMatchesOnly(!matchesOnly)}
-            disabled={!hasPreferences}
-            aria-pressed={matchesOnly}
-            className={cn("chip disabled:cursor-not-allowed disabled:opacity-50", matchesOnly && "chip-active")}
-          >
-            Only my matches
           </button>
           {loading && !showInitialLoading ? (
             <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
