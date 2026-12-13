@@ -37,6 +37,18 @@ describe("containsKeyword", () => {
 });
 
 describe("matchJob", () => {
+  it("shows each part of the score and how much it counts", () => {
+    const r = matchJob(job, { ...prefs, keywords: ["react"] }, { skills: ["React", "TypeScript"], similarity: 0.5 });
+    const parts = r.breakdown.parts;
+    expect(parts.map((p) => p.label)).toEqual(["Your keywords", "Similar to your CV", "Your CV skills in the job"]);
+    expect(parts.find((p) => p.label === "Your CV skills in the job")?.score).toBe(70);
+    // shares: 40 / 35 / 25 of 100
+    expect(parts.map((p) => p.share)).toEqual([40, 35, 25]);
+    expect(r.breakdown.experienceFactor).toBe(1);
+    // the parts, each counting for its share, give the score
+    expect(Math.round(parts.reduce((sum, p) => sum + (p.score * p.share) / 100, 0))).toBe(r.score);
+  });
+
   it("everything matches when you set nothing", () => {
     expect(matchJob(job, prefs)).toMatchObject({ score: 100, passesFilters: true, isMatch: true });
   });
