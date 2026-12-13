@@ -19,6 +19,8 @@ export type Job = {
   savedStatus: "saved" | "applied" | "interview" | "offer" | "rejected" | null; // null = not saved
   field?: { id: string; label: string } | null; // career field read from the job's text; null = not clear
   match?: MatchResult | null; // null until you set your preferences
+  // read from the job's text by the backend (backend/src/lib/jobFacts.ts); missing on lists that don't send them
+  facts?: { pay: string | null; experience: string | null }; // pay = in another currency, e.g. "USD 1,000–1,500 / month"
 };
 
 // How well a job fits your preferences (worked out by the backend, see backend/src/lib/matching.ts)

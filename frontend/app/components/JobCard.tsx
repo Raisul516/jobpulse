@@ -1,4 +1,4 @@
-import { Banknote, Bookmark, BookmarkCheck, Building2, ExternalLink, MapPin, Tag } from "lucide-react";
+import { Banknote, Bookmark, BookmarkCheck, Briefcase, Building2, ExternalLink, MapPin, Tag } from "lucide-react";
 import Link from "next/link";
 import { STATUS_LABELS } from "../lib/saved";
 import { Job } from "../types/job";
@@ -13,8 +13,9 @@ type JobCardProps = {
   busy?: boolean;
 };
 
-function formatSalary(min: number | null, max: number | null): string {
-  if (min === null && max === null) return "Not stated";
+// Taka salary first; otherwise pay in another currency (remote jobs), as the job states it
+function formatSalary({ salaryMin: min, salaryMax: max, facts }: Pick<Job, "salaryMin" | "salaryMax" | "facts">): string {
+  if (min === null && max === null) return facts?.pay ?? "Not stated";
   if (min !== null && max !== null && min !== max) {
     return `${min.toLocaleString()} – ${max.toLocaleString()} BDT`;
   }
@@ -106,8 +107,14 @@ export default function JobCard({ job, onToggleSave, busy }: JobCardProps) {
             </span>
             <span className="flex items-center gap-1.5">
               <Banknote size={14} aria-hidden />
-              {formatSalary(job.salaryMin, job.salaryMax)}
+              {formatSalary(job)}
             </span>
+            {job.facts?.experience ? (
+              <span className="flex items-center gap-1.5">
+                <Briefcase size={14} aria-hidden />
+                Experience: {job.facts.experience}
+              </span>
+            ) : null}
           </div>
 
           {job.match ? (

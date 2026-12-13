@@ -5,6 +5,7 @@
 import {
   ArrowLeft,
   Banknote,
+  Briefcase,
   Bookmark,
   BookmarkCheck,
   Building2,
@@ -158,8 +159,13 @@ function JobDetail({ params }: { params: Promise<{ id: string }> }) {
             {job.field ? ` · ${job.field.label}` : ""}
           </span>
           <span className="flex items-center gap-1.5">
-            <Banknote size={15} aria-hidden /> {formatSalary(job.salaryMin, job.salaryMax)}
+            <Banknote size={15} aria-hidden /> {formatSalary(job)}
           </span>
+          {job.facts?.experience ? (
+            <span className="flex items-center gap-1.5">
+              <Briefcase size={15} aria-hidden /> Experience: {job.facts.experience}
+            </span>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap gap-2">

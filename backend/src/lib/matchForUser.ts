@@ -7,6 +7,7 @@ import { getPreferences, StoredPreferences } from "./preferences";
 import { getProfileForMatching } from "./profile";
 import { detectJobField, FieldId, fieldLabel } from "./fields";
 import { activeFields } from "./userFields";
+import { jobFacts } from "./jobFacts";
 
 // Used when you uploaded a CV but haven't set preferences: no filters, default threshold.
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -90,7 +91,12 @@ export async function loadScorer(userId: number, jobs: ScorableJob[]) {
 export async function addMatches<T extends ScorableJob>(userId: number, jobs: T[]) {
   const { scoreJob, prefs, profile, myFields, savedPrefs } = await loadScorer(userId, jobs);
   return {
-    jobs: jobs.map((job) => ({ ...job, ...scoreJob(job) })),
+    // facts = pay in another currency and the experience asked for, for the job card
+    jobs: jobs.map((job) => ({
+      ...job,
+      ...scoreJob(job),
+      facts: jobFacts(job.description, readJob(job).requirements, job.salaryMin !== null || job.salaryMax !== null),
+    })),
     myFields,
     hasPreferences: prefs !== null,
     hasCvProfile: profile !== null,

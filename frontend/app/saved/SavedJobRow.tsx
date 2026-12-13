@@ -60,7 +60,7 @@ export default function SavedJobRow({ item, onChange, onRemove }: Props) {
           <h2 className="text-lg font-semibold">{job.title}</h2>
           <p>{job.company}</p>
           <p className="text-sm">
-            {job.location} · {job.jobType} · {job.category} · Salary: {formatSalary(job.salaryMin, job.salaryMax)}
+            {job.location} · {job.jobType} · {job.category} · Salary: {formatSalary(job)}
           </p>
         </div>
         <div className="flex flex-col items-end gap-1">
