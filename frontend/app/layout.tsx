@@ -15,9 +15,21 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const DESCRIPTION =
+  "AI job matching for Bangladesh: collects jobs from career sites, matches them to your CV, answers questions about them and reminds you before deadlines.";
+
 export const metadata: Metadata = {
-  title: "JobPulse",
-  description: "Personal job alerts for Bangladesh",
+  // Lets link previews (LinkedIn, WhatsApp, Facebook) find the full image address
+  metadataBase: new URL("https://jobpulse-umber.vercel.app"),
+  title: "JobPulse — AI Job Matching & Alerts",
+  description: DESCRIPTION,
+  openGraph: {
+    title: "JobPulse — AI Job Matching & Alerts",
+    description: DESCRIPTION,
+    siteName: "JobPulse",
+    type: "website",
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 // Runs before the page paints, so a dark page never flashes white:
