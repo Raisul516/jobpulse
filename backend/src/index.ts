@@ -10,7 +10,7 @@ import { fieldsRouter } from "./routes/fields";
 import { profileRouter } from "./routes/profile";
 import { pushRouter } from "./routes/push";
 import { duplicatesRouter } from "./routes/duplicates";
-import { authRouter, requireAuth } from "./routes/auth";
+import { authRouter, requireAdmin, requireAuth } from "./routes/auth";
 import { aiRouter } from "./routes/ai";
 import { skillsRouter } from "./routes/skills";
 import { deleteExpiredSessions } from "./lib/auth";
@@ -48,14 +48,15 @@ app.use("/api/auth", authRouter);
 app.use("/api", requireAuth);
 
 app.use("/api/jobs", jobsRouter);
-app.use("/api/imports", importsRouter);
+// only the admin changes what everyone sees: sources, link imports, merging duplicates
+app.use("/api/imports", requireAdmin, importsRouter);
 app.use("/api/saved", savedRouter);
-app.use("/api/sources", sourcesRouter);
+app.use("/api/sources", requireAdmin, sourcesRouter);
 app.use("/api/preferences", preferencesRouter);
 app.use("/api/profile", profileRouter);
 app.use("/api/fields", fieldsRouter);
 app.use("/api/push", pushRouter);
-app.use("/api/duplicates", duplicatesRouter);
+app.use("/api/duplicates", requireAdmin, duplicatesRouter);
 app.use("/api/ai", aiRouter);
 app.use("/api/skills", skillsRouter);
 

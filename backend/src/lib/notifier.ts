@@ -5,11 +5,11 @@
 //   deadline_3_days  a job you SAVED (not applied yet) closes within 3 days
 //   deadline_1_day   … closes today or tomorrow
 //
-// Runs every 30 minutes and right after new jobs get their embeddings.
+// Runs every 30 minutes and right after new jobs get their embeddings, for every user who has turned on
+// notifications on at least one device.
 import { and, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "../db/client";
 import { jobs, notificationLog, pushSubscriptions, savedJobs } from "../db/schema";
-import { currentUserId } from "./currentUser";
 import { findJobs } from "./jobQueries";
 import { addMatches } from "./matchForUser";
 import { getPreferences } from "./preferences";
@@ -147,15 +147,22 @@ export async function runNotifier(): Promise<NotifierSummary> {
   if (running) return { newMatches: 0, deadlineReminders: 0, skipped: "already running" };
   running = true;
   try {
-    const userId = await currentUserId();
-    const [device] = await db.select({ id: pushSubscriptions.id }).from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId)).limit(1);
-    if (!device) return { newMatches: 0, deadlineReminders: 0, skipped: "no device has notifications turned on" };
+    const people = await db.selectDistinct({ userId: pushSubscriptions.userId }).from(pushSubscriptions);
+    if (people.length === 0) return { newMatches: 0, deadlineReminders: 0, skipped: "no device has notifications turned on" };
 
-    const prefs = await getPreferences(userId);
-    const newMatches = prefs && !prefs.notifyEnabled ? 0 : await notifyNewMatches(userId);
-    const deadlineReminders = await notifyDeadlines(userId);
+    let newMatches = 0;
+    let deadlineReminders = 0;
+    for (const { userId } of people) {
+      try {
+        const prefs = await getPreferences(userId);
+        newMatches += prefs && !prefs.notifyEnabled ? 0 : await notifyNewMatches(userId);
+        deadlineReminders += await notifyDeadlines(userId);
+      } catch (err) {
+        console.error(`[notify] user ${userId} failed:`, err); // one user's problem must not stop the others
+      }
+    }
     if (newMatches || deadlineReminders) {
-      console.log(`[notify] sent ${newMatches} new match(es), ${deadlineReminders} deadline reminder(s)`);
+      console.log(`[notify] sent ${newMatches} new match(es), ${deadlineReminders} deadline reminder(s) to ${people.length} user(s)`);
     }
     return { newMatches, deadlineReminders };
   } finally {

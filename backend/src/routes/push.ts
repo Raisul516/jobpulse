@@ -7,7 +7,7 @@
 //   POST   /api/push/run           -> check for new matches / deadlines now
 import { Router } from "express";
 import { z } from "zod";
-import { currentUserId } from "../lib/currentUser";
+import { requireAdmin, userIdOf } from "./auth";
 import { runNotifier } from "../lib/notifier";
 import {
   isAllowedEndpoint,
@@ -35,7 +35,7 @@ pushRouter.get("/config", (_req, res) => {
 });
 
 pushRouter.get("/devices", async (_req, res) => {
-  const devices = await listSubscriptions(await currentUserId());
+  const devices = await listSubscriptions(userIdOf(res));
   // never send the full endpoint/keys back; a short id is enough to tell devices apart
   res.json({
     devices: devices.map((d) => ({
@@ -59,7 +59,7 @@ pushRouter.post("/subscribe", async (req, res) => {
     return;
   }
   const { endpoint, keys } = parsed.data.subscription;
-  await saveSubscription(await currentUserId(), { endpoint, p256dh: keys.p256dh, auth: keys.auth }, req.get("user-agent")?.slice(0, 300) ?? null);
+  await saveSubscription(userIdOf(res), { endpoint, p256dh: keys.p256dh, auth: keys.auth }, req.get("user-agent")?.slice(0, 300) ?? null);
   res.status(201).json({ ok: true });
 });
 
@@ -69,12 +69,12 @@ pushRouter.delete("/subscribe", async (req, res) => {
     res.status(400).json({ error: "endpoint is required" });
     return;
   }
-  await removeSubscription(parsed.data.endpoint);
+  await removeSubscription(userIdOf(res), parsed.data.endpoint);
   res.status(204).end();
 });
 
 pushRouter.post("/test", async (_req, res) => {
-  const result = await sendToUser(await currentUserId(), {
+  const result = await sendToUser(userIdOf(res), {
     title: "JobPulse notifications work 🎉",
     body: "You'll get a message like this when a new job matches you, or a saved job's deadline is close.",
     url: "/",
@@ -83,6 +83,7 @@ pushRouter.post("/test", async (_req, res) => {
   res.json(result);
 });
 
-pushRouter.post("/run", async (_req, res) => {
+// runs the notifier for everyone now (admin only, for testing)
+pushRouter.post("/run", requireAdmin, async (_req, res) => {
   res.json(await runNotifier());
 });

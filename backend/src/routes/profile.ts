@@ -7,7 +7,7 @@ import { NextFunction, Request, Response, Router } from "express";
 import multer from "multer";
 import { z } from "zod";
 import { aiServiceIsUp, aiServiceSleeps, AiServiceError, parseCv } from "../lib/aiService";
-import { currentUserId } from "../lib/currentUser";
+import { userIdOf } from "./auth";
 import { confirmProfile, deleteProfile, getLatestUpload, getProfile, saveUpload } from "../lib/profile";
 
 export const profileRouter = Router();
@@ -59,7 +59,7 @@ const profileSchema = z.object({
 });
 
 profileRouter.get("/", async (_req, res) => {
-  const userId = await currentUserId();
+  const userId = userIdOf(res);
   const [profile, latestUpload, aiServiceUp] = await Promise.all([
     getProfile(userId),
     getLatestUpload(userId),
@@ -76,7 +76,7 @@ profileRouter.post("/cv", handleUpload, async (req, res) => {
   }
   try {
     const parsed = await parseCv(req.file.originalname, req.file.buffer, req.file.mimetype);
-    const saved = await saveUpload(await currentUserId(), req.file.originalname, parsed);
+    const saved = await saveUpload(userIdOf(res), req.file.originalname, parsed);
     res.status(201).json({ upload: saved });
   } catch (err) {
     if (err instanceof AiServiceError) {
@@ -96,10 +96,10 @@ profileRouter.put("/", async (req, res) => {
     });
     return;
   }
-  res.json(await confirmProfile(await currentUserId(), parsed.data));
+  res.json(await confirmProfile(userIdOf(res), parsed.data));
 });
 
 profileRouter.delete("/", async (_req, res) => {
-  await deleteProfile(await currentUserId());
+  await deleteProfile(userIdOf(res));
   res.status(204).end();
 });

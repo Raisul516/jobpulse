@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Raisul516/jobpulse/actions/workflows/ci.yml/badge.svg)](https://github.com/Raisul516/jobpulse/actions/workflows/ci.yml)
 
-Personal job-intelligence and alert app for Bangladesh. See [documentation/roadmap.md](documentation/roadmap.md) for the plan.
+Job-intelligence and alert app for Bangladesh. Anyone can create a free account. See [documentation/roadmap.md](documentation/roadmap.md) for the plan.
 
 | Folder | What it is |
 |---|---|
@@ -37,11 +37,13 @@ Personal job-intelligence and alert app for Bangladesh. See [documentation/roadm
 
 ## Login
 
-- The first time you open the site it asks you to **create your account** (email + password, at least 10 characters). Your existing CV, preferences and saved jobs are kept and linked to it. After that, sign-up is closed: it's a one-person app.
+- **Anyone can create an account** (email + password, at least 10 characters) from the login page. Each account has its own CV, preferences, saved jobs and notifications; the jobs are shared by everyone.
+- The **first account is the admin**: it takes over the data made before there were accounts, and only it sees **Sources** and **Add a job from a link** (and can merge duplicates). The API answers 403 to anyone else there.
+- Limits: 5 new accounts per IP per hour (50 per hour in total); AI features 8 calls per person and 20 in total per 10 minutes, to stay inside the free Gemini quota.
+- Anyone except the admin can delete their account (and everything that is only theirs) at the bottom of **My profile**.
 - Passwords are stored as scrypt hashes. A login lasts 30 days in an HttpOnly cookie; only a hash of the session token is kept in the database.
 - 10 wrong passwords from one IP in 15 minutes → login is blocked for 15 minutes (restart the backend to clear it).
-- Forgot your password? Reset to the "create account" screen:
-  `docker exec jobplse-db-1 psql -U jobpulse -d jobpulse -c "UPDATE users SET password_hash=NULL WHERE id=1; DELETE FROM sessions;"`
+- Forgot a password? `cd backend && npm run reset-password -- someone@example.com` prints a new random password for that account and logs it out everywhere (uses `DATABASE_URL`, so set it to Neon's for the online site).
 - When deployed behind HTTPS, set `NODE_ENV=production` (or `COOKIE_SECURE=true`) in `backend/.env` so the cookie is only sent over HTTPS.
 
 ## Deploy (free)
@@ -58,7 +60,7 @@ Personal job-intelligence and alert app for Bangladesh. See [documentation/roadm
 2. Check that the AI service really got the address `https://jobpulse516-ai.onrender.com`. If not, change `AI_SERVICE_URL` on the backend.
 3. **Vercel** → Add New Project → this repo → Root Directory `frontend` → env `BACKEND_URL` = the backend's Render address.
 4. **GitHub repo** → Settings → Secrets and variables → Actions → Variables → `BACKEND_URL` = the same address.
-5. Open the website and create your account right away: whoever comes first becomes the owner. (Not needed if you copied your local database to Neon, because your account comes along.)
+5. Open the website and create your account right away: the first account becomes the admin. (Not needed if you copied your local database to Neon, because your account comes along and becomes the admin.)
 
 Limits of the free setup:
 - Both Render services sleep after 15 minutes without use, and share 750 hours a month. The first visit after a sleep takes about a minute.
@@ -150,7 +152,7 @@ The same tests run on GitHub CI (job "End-to-end").
 ## API
 
 - `GET /api/health` (open; every other `/api` route needs you to be logged in)
-- `GET /api/auth/status`, `POST /api/auth/setup`, `POST /api/auth/login`, `POST /api/auth/logout`
+- `GET /api/auth/status`, `POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, `DELETE /api/auth/account` `{ password }`
 - `GET /api/jobs?search=&location=&jobType=&category=&sort=` — `sort`: `newest`, `deadline`, `salary-high`, `salary-low`. Expired jobs are hidden.
 - `&field=` — a career field id, or `mine` for all of yours
 - `GET /api/fields` → `{ all, detected, chosen, active }`, `PUT /api/fields` `{ fields: string[] | null }` (null = follow the CV)

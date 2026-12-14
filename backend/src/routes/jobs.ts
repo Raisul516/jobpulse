@@ -3,7 +3,7 @@ import { Router } from "express";
 import { db } from "../db/client";
 import { jobSourceRecords, jobSources } from "../db/schema";
 import { extractRequirements } from "../lib/eligibility";
-import { currentUserId } from "../lib/currentUser";
+import { userIdOf } from "./auth";
 import { findPossibleDuplicates } from "../lib/importQueries";
 import { findJobById, findJobs, findLocations } from "../lib/jobQueries";
 import { isFieldId } from "../lib/fields";
@@ -51,7 +51,7 @@ jobsRouter.get("/", async (req, res) => {
     return;
   }
 
-  const userId = await currentUserId();
+  const userId = userIdOf(res);
   const jobs = await findJobs(
     {
       search: firstString(req.query.search),
@@ -110,7 +110,7 @@ jobsRouter.get("/:id", async (req, res) => {
     return;
   }
 
-  const userId = await currentUserId();
+  const userId = userIdOf(res);
   const job = await findJobById(id, userId);
   if (!job) {
     res.status(404).json({ error: "Job not found" });

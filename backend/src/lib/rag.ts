@@ -11,18 +11,23 @@ import { getProfile, getProfileForMatching } from "./profile";
 import { Job } from "../types/job";
 
 // ---------- protect the free LLM quota ----------
-// At most 20 LLM calls per 10 minutes (in memory). Free tiers allow roughly this much.
+// At most 20 LLM calls per 10 minutes from everyone (free tiers allow roughly this much), and 8 per person,
+// so one busy user can't use up everyone else's share. Kept in memory.
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_CALLS = 20;
-let calls: number[] = [];
+const MAX_CALLS_PER_USER = 8;
+let calls: { at: number; userId: number }[] = [];
 
-export function takeLlmCall(): void {
+export function takeLlmCall(userId: number): void {
   const now = Date.now();
-  calls = calls.filter((t) => now - t < WINDOW_MS);
+  calls = calls.filter((c) => now - c.at < WINDOW_MS);
   if (calls.length >= MAX_CALLS) {
+    throw new AiServiceError("JobPulse's AI is busy right now. Please try again in a few minutes.", 429);
+  }
+  if (calls.filter((c) => c.userId === userId).length >= MAX_CALLS_PER_USER) {
     throw new AiServiceError("You've asked a lot in a short time. Please wait a few minutes.", 429);
   }
-  calls.push(now);
+  calls.push({ at: now, userId });
 }
 
 // ---------- small cache: same job + same profile + same match = same explanation ----------
@@ -77,7 +82,7 @@ export async function explainJob(userId: number, jobId: number) {
   const cached = cache.get(key);
   if (cached) return { ...cached, cached: true };
 
-  takeLlmCall();
+  takeLlmCall(userId);
   const result = await explainMatch(facts, profile, match);
   remember(key, result);
   return { ...result, cached: false };
@@ -109,7 +114,7 @@ export async function askJobPulse(userId: number, question: string) {
   }
 
   // Generation
-  takeLlmCall();
+  takeLlmCall(userId);
   const result = await askAboutJobs(question, jobs.map(jobFacts), profile);
 
   // recommended jobs first (in the LLM's order), then the rest of what we found
@@ -126,6 +131,6 @@ export async function writeCoverLetter(userId: number, jobId: number, options: C
   const job = await findJobById(jobId, userId);
   if (!job) return null;
   const profile = await profileForLlm(userId);
-  takeLlmCall();
+  takeLlmCall(userId);
   return coverLetter(jobFacts(job), profile, options);
 }

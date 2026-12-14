@@ -1,5 +1,5 @@
 // Your profile: built from your CV, but only what you confirmed.
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "../db/client";
 import { cvUploads, EducationEntry, userProfiles } from "../db/schema";
 import { embedTexts, ParsedCv } from "./aiService";
@@ -103,7 +103,13 @@ export async function confirmProfile(userId: number, input: ProfileInput) {
     }
   }
 
-  const values = { ...input, embedding, confirmedAt: new Date() };
+  // the CV upload it came from must be one of yours
+  let cvUploadId = input.cvUploadId;
+  if (cvUploadId !== null) {
+    const [own] = await db.select({ id: cvUploads.id }).from(cvUploads).where(and(eq(cvUploads.id, cvUploadId), eq(cvUploads.userId, userId)));
+    if (!own) cvUploadId = null;
+  }
+  const values = { ...input, cvUploadId, embedding, confirmedAt: new Date() };
   await db
     .insert(userProfiles)
     .values({ userId, ...values })

@@ -5,14 +5,14 @@
 //   POST /api/skills/plan  -> { text, model, cached }  (AI learning plan, needs the LLM)
 import { Router } from "express";
 import { AiServiceError } from "../lib/aiService";
-import { currentUserId } from "../lib/currentUser";
+import { userIdOf } from "./auth";
 import { learningPlanFor, skillGapFor } from "../lib/skillGap";
 import { MAX_SKILLS, MAX_YEARS, simulateFor, simulatorOptionsFor } from "../lib/skillSimulator";
 
 export const skillsRouter = Router();
 
 skillsRouter.get("/gap", async (_req, res) => {
-  res.json(await skillGapFor(await currentUserId()));
+  res.json(await skillGapFor(userIdOf(res)));
 });
 
 // Extra years of experience: missing = 0, null = not valid
@@ -28,7 +28,7 @@ skillsRouter.get("/simulate/options", async (req, res) => {
     res.status(400).json({ error: `Extra experience must be 0 to ${MAX_YEARS} years.` });
     return;
   }
-  res.json(await simulatorOptionsFor(await currentUserId(), years));
+  res.json(await simulatorOptionsFor(userIdOf(res), years));
 });
 
 skillsRouter.get("/simulate", async (req, res) => {
@@ -47,12 +47,12 @@ skillsRouter.get("/simulate", async (req, res) => {
     res.status(400).json({ error: "Choose a skill or some experience first." });
     return;
   }
-  res.json(await simulateFor(await currentUserId(), { skills, years }));
+  res.json(await simulateFor(userIdOf(res), { skills, years }));
 });
 
 skillsRouter.post("/plan", async (_req, res) => {
   try {
-    res.json(await learningPlanFor(await currentUserId()));
+    res.json(await learningPlanFor(userIdOf(res)));
   } catch (err) {
     if (err instanceof AiServiceError) {
       res.status(err.status).json({ error: err.message });

@@ -26,8 +26,12 @@ import { ReactNode, useState, useSyncExternalStore } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { api, UNAUTHORIZED_EVENT } from "../lib/api";
+import { useCurrentUser } from "./AuthGate";
 
-type NavLink = { href: string; label: string; icon: LucideIcon };
+// Pages that change what everyone sees: only the admin (the first account) has them
+const ADMIN_PAGES = ["/sources", "/import"];
+
+type NavLink = { href: string; label: string; icon: LucideIcon; adminOnly?: boolean };
 
 const GROUPS: { title: string; links: NavLink[] }[] = [
   {
@@ -50,7 +54,7 @@ const GROUPS: { title: string; links: NavLink[] }[] = [
     title: "Settings",
     links: [
       { href: "/preferences", label: "Preferences", icon: Settings2 },
-      { href: "/sources", label: "Sources", icon: Rss },
+      { href: "/sources", label: "Sources", icon: Rss, adminOnly: true },
     ],
   },
 ];
@@ -100,6 +104,17 @@ function useActive() {
 function useLogout() {
   const router = useRouter();
   return async () => {
+    // This browser stops getting your notifications: the next person to log in here shouldn't see them
+    try {
+      const registration = await navigator.serviceWorker?.getRegistration();
+      const subscription = await registration?.pushManager.getSubscription();
+      if (subscription) {
+        await api("/api/push/subscribe", { method: "DELETE", body: { endpoint: subscription.endpoint } });
+        await subscription.unsubscribe();
+      }
+    } catch {
+      // no notifications here, or the browser doesn't have them
+    }
     await api("/api/auth/logout", { method: "POST" }).catch(() => {});
     window.dispatchEvent(new Event(UNAUTHORIZED_EVENT)); // the login gate checks again and shows the login form
     router.push("/");
@@ -137,12 +152,13 @@ function NavItem({ link, active, onClick }: { link: NavLink; active: boolean; on
 
 function MenuGroups({ onNavigate }: { onNavigate?: () => void }) {
   const active = useActive();
+  const { isAdmin } = useCurrentUser();
   return (
     <nav className="flex flex-col gap-4" aria-label="Main">
       {GROUPS.map((group) => (
         <div key={group.title} className="flex flex-col gap-0.5">
           <p className="px-2 pb-1 text-xs font-medium text-muted-foreground">{group.title}</p>
-          {group.links.map((link) => (
+          {group.links.filter((link) => isAdmin || !link.adminOnly).map((link) => (
             <NavItem key={link.href} link={link} active={active(link.href)} onClick={onNavigate} />
           ))}
         </div>
@@ -180,6 +196,9 @@ function FooterButtons({ onDone }: { onDone?: () => void }) {
 export default function AppShell({ children }: { children: ReactNode }) {
   const active = useActive();
   const [moreOpen, setMoreOpen] = useState(false);
+  const { isAdmin } = useCurrentUser();
+  const pathname = usePathname();
+  const adminPage = ADMIN_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
   return (
     <div className="min-h-svh lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
@@ -188,10 +207,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <div className="px-2 pt-1">
           <Logo />
         </div>
-        <Link href="/import" className="btn btn-secondary btn-sm justify-start">
-          <Link2 className="size-4" aria-hidden />
-          Add a job from a link
-        </Link>
+        {isAdmin ? (
+          <Link href="/import" className="btn btn-secondary btn-sm justify-start">
+            <Link2 className="size-4" aria-hidden />
+            Add a job from a link
+          </Link>
+        ) : null}
         <div className="flex-1 overflow-y-auto">
           <MenuGroups />
         </div>
@@ -201,14 +222,24 @@ export default function AppShell({ children }: { children: ReactNode }) {
       {/* ----- phone / tablet: bar on top ----- */}
       <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/90 px-4 backdrop-blur lg:hidden">
         <Logo />
-        <Link href="/import" className="btn btn-secondary btn-sm ml-auto">
-          <Link2 className="size-4" aria-hidden />
-          Add job
-        </Link>
+        {isAdmin ? (
+          <Link href="/import" className="btn btn-secondary btn-sm ml-auto">
+            <Link2 className="size-4" aria-hidden />
+            Add job
+          </Link>
+        ) : null}
       </header>
 
       {/* bottom padding on phones so the tab bar never covers the end of a page */}
-      <div className="flex min-w-0 flex-col pb-20 lg:pb-0">{children}</div>
+      <div className="flex min-w-0 flex-col pb-20 lg:pb-0">
+        {adminPage && !isAdmin ? (
+          <main className="page-narrow">
+            <p className="alert alert-info">Only the admin can manage job sources and add jobs from a link.</p>
+          </main>
+        ) : (
+          children
+        )}
+      </div>
 
       {/* ----- phone / tablet: tabs at the bottom ----- */}
       <nav

@@ -4,7 +4,7 @@
 //   PUT /api/fields  { fields: null }       -> follow the CV again
 import { Router } from "express";
 import { z } from "zod";
-import { currentUserId } from "../lib/currentUser";
+import { userIdOf } from "./auth";
 import { FIELD_IDS, FIELDS } from "../lib/fields";
 import { fieldsFor, saveFields } from "../lib/userFields";
 
@@ -18,7 +18,7 @@ const schema = z.object({
 });
 
 fieldsRouter.get("/", async (_req, res) => {
-  res.json({ all: FIELDS, ...(await fieldsFor(await currentUserId())) });
+  res.json({ all: FIELDS, ...(await fieldsFor(userIdOf(res))) });
 });
 
 fieldsRouter.put("/", async (req, res) => {
@@ -27,7 +27,7 @@ fieldsRouter.put("/", async (req, res) => {
     res.status(400).json({ error: "Unknown career field" });
     return;
   }
-  const userId = await currentUserId();
+  const userId = userIdOf(res);
   await saveFields(userId, parsed.data.fields);
   res.json({ all: FIELDS, ...(await fieldsFor(userId)) });
 });

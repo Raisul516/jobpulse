@@ -67,8 +67,11 @@ export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   email: text("email").notNull().unique(),
   name: text("name"),
-  // "scrypt$<salt>$<hash>" — never the password itself. Null until the owner sets one up.
+  // "scrypt$<salt>$<hash>" — never the password itself. Null only for the placeholder row made before the first sign-up.
   passwordHash: text("password_hash"),
+  // The admin (the first account) looks after the job sources and link imports. Everyone else only reads jobs
+  // and keeps their own CV, preferences and saved jobs.
+  isAdmin: boolean("is_admin").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

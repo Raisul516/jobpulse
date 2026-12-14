@@ -5,7 +5,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { AiServiceError } from "../lib/aiService";
-import { currentUserId } from "../lib/currentUser";
+import { userIdOf } from "./auth";
 import { askJobPulse, explainJob, writeCoverLetter } from "../lib/rag";
 
 export const aiRouter = Router();
@@ -25,7 +25,7 @@ aiRouter.post("/explain/:jobId", async (req, res) => {
     return;
   }
   try {
-    const result = await explainJob(await currentUserId(), jobId);
+    const result = await explainJob(userIdOf(res), jobId);
     if (!result) {
       res.status(404).json({ error: "Job not found" });
       return;
@@ -45,7 +45,7 @@ aiRouter.post("/ask", async (req, res) => {
     return;
   }
   try {
-    res.json(await askJobPulse(await currentUserId(), parsed.data.question));
+    res.json(await askJobPulse(userIdOf(res), parsed.data.question));
   } catch (err) {
     sendAiError(res, err);
   }
@@ -69,7 +69,7 @@ aiRouter.post("/cover-letter/:jobId", async (req, res) => {
     return;
   }
   try {
-    const result = await writeCoverLetter(await currentUserId(), jobId, parsed.data);
+    const result = await writeCoverLetter(userIdOf(res), jobId, parsed.data);
     if (!result) {
       res.status(404).json({ error: "Job not found" });
       return;

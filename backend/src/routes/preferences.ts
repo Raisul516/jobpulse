@@ -2,7 +2,7 @@
 // PUT /api/preferences   -> save them
 import { Router } from "express";
 import { z } from "zod";
-import { currentUserId } from "../lib/currentUser";
+import { userIdOf } from "./auth";
 import { getPreferences, savePreferences } from "../lib/preferences";
 import { JOB_CATEGORIES, JOB_TYPES } from "../types/job";
 
@@ -34,7 +34,7 @@ const schema = z.object({
 });
 
 preferencesRouter.get("/", async (_req, res) => {
-  res.json({ preferences: await getPreferences(await currentUserId()) });
+  res.json({ preferences: await getPreferences(userIdOf(res)) });
 });
 
 preferencesRouter.put("/", async (req, res) => {
@@ -46,5 +46,5 @@ preferencesRouter.put("/", async (req, res) => {
     });
     return;
   }
-  res.json({ preferences: await savePreferences(await currentUserId(), parsed.data) });
+  res.json({ preferences: await savePreferences(userIdOf(res), parsed.data) });
 });

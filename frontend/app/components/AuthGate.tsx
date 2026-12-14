@@ -1,19 +1,32 @@
 "use client";
 
-// Wraps the whole site. Until you're logged in it shows:
-//   - "Create your account" the very first time (no account exists yet), or
-//   - the login form.
+// Wraps the whole site. Until you're logged in it shows the login form, or "Create an account" (anyone can
+// sign up; the very first account becomes the admin, who looks after the job sources).
 // If the session runs out while you're using the site, the API answers 401 and this switches back to login.
+// Once you're in, useCurrentUser() tells any page who you are.
 import { Loader2, LockKeyhole } from "lucide-react";
 import Image from "next/image";
-import { FormEvent, ReactNode, useCallback, useEffect, useState } from "react";
+import { createContext, FormEvent, ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { api, ApiError, UNAUTHORIZED_EVENT } from "../lib/api";
 
-type Status = { setupRequired: boolean; user: { id: number; email: string; name: string | null } | null };
+export type CurrentUser = { id: number; email: string; name: string | null; isAdmin: boolean };
+type Status = { setupRequired: boolean; user: CurrentUser | null };
+
+const CurrentUserContext = createContext<CurrentUser | null>(null);
+
+// Who is logged in. Only used inside the gate, where there is always someone.
+export function useCurrentUser(): CurrentUser {
+  const user = useContext(CurrentUserContext);
+  if (!user) throw new Error("useCurrentUser outside AuthGate");
+  return user;
+}
 
 const MIN_PASSWORD = 10;
 
-function AuthForm({ mode, onDone }: { mode: "setup" | "login"; onDone: () => void }) {
+type Mode = "setup" | "signup" | "login";
+
+function AuthForm({ mode, onDone, onSwitch }: { mode: Mode; onDone: () => void; onSwitch?: () => void }) {
+  const newAccount = mode !== "login";
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -24,15 +37,15 @@ function AuthForm({ mode, onDone }: { mode: "setup" | "login"; onDone: () => voi
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError("");
-    if (mode === "setup" && password !== repeat) {
+    if (newAccount && password !== repeat) {
       setError("The two passwords are different.");
       return;
     }
     setBusy(true);
     try {
-      await api(`/api/auth/${mode}`, {
+      await api(newAccount ? "/api/auth/signup" : "/api/auth/login", {
         method: "POST",
-        body: mode === "setup" ? { email, password, name: name || undefined } : { email, password },
+        body: newAccount ? { email, password, name: name || undefined } : { email, password },
       });
       onDone();
     } catch (err) {
@@ -47,15 +60,17 @@ function AuthForm({ mode, onDone }: { mode: "setup" | "login"; onDone: () => voi
       <form onSubmit={submit} className="card w-full max-w-sm space-y-4 p-6">
         <div className="flex flex-col items-center gap-2 text-center">
           <Image src="/icon-192.png" alt="" width={48} height={48} className="rounded-xl" />
-          <h1 className="text-xl font-bold">{mode === "setup" ? "Create your JobPulse account" : "Log in to JobPulse"}</h1>
+          <h1 className="text-xl font-bold">{newAccount ? "Create your JobPulse account" : "Log in to JobPulse"}</h1>
           <p className="text-sm text-muted-foreground">
             {mode === "setup"
-              ? "Your CV, applications and preferences will be linked to this account. Only you can sign up."
-              : "Your personal job tracker."}
+              ? "The first account. It also looks after the job sources for everyone."
+              : newAccount
+                ? "Free. Jobs matched to your CV, deadline reminders and an application tracker."
+                : "Your personal job tracker."}
           </p>
         </div>
 
-        {mode === "setup" ? (
+        {newAccount ? (
           <label className="block">
             <span className="label">Name (optional)</span>
             <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className="input" />
@@ -70,20 +85,20 @@ function AuthForm({ mode, onDone }: { mode: "setup" | "login"; onDone: () => voi
           <input
             type="password"
             required
-            minLength={mode === "setup" ? MIN_PASSWORD : undefined}
+            minLength={newAccount ? MIN_PASSWORD : undefined}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            autoComplete={mode === "setup" ? "new-password" : "current-password"}
-            aria-describedby={mode === "setup" ? "password-hint" : undefined}
+            autoComplete={newAccount ? "new-password" : "current-password"}
+            aria-describedby={newAccount ? "password-hint" : undefined}
             className="input"
           />
         </label>
-        {mode === "setup" ? (
+        {newAccount ? (
           <p id="password-hint" className="hint -mt-3">
             At least {MIN_PASSWORD} characters.
           </p>
         ) : null}
-        {mode === "setup" ? (
+        {newAccount ? (
           <label className="block">
             <span className="label">Repeat password</span>
             <input
@@ -101,8 +116,25 @@ function AuthForm({ mode, onDone }: { mode: "setup" | "login"; onDone: () => voi
 
         <button type="submit" disabled={busy} className="btn btn-primary w-full">
           {busy ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <LockKeyhole size={16} aria-hidden />}
-          {mode === "setup" ? "Create account" : "Log in"}
+          {newAccount ? "Create account" : "Log in"}
         </button>
+
+        {newAccount ? (
+          <p className="text-xs text-muted-foreground">
+            Your CV, preferences and saved jobs are kept with your account and only you can see them. They are used to
+            match jobs to you, and parts of your CV are sent to Google Gemini only when you use the AI features. You
+            can delete your account and all of it at any time on My profile.
+          </p>
+        ) : null}
+
+        {onSwitch ? (
+          <p className="text-center text-sm text-muted-foreground">
+            {newAccount ? "Already have an account? " : "New to JobPulse? "}
+            <button type="button" onClick={onSwitch} className="link">
+              {newAccount ? "Log in" : "Create an account"}
+            </button>
+          </p>
+        ) : null}
       </form>
     </main>
   );
@@ -112,6 +144,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [error, setError] = useState("");
   const [slow, setSlow] = useState(false);
+  const [signingUp, setSigningUp] = useState(false);
 
   const check = useCallback(() => {
     api<Status>("/api/auth/status")
@@ -156,6 +189,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     );
   }
   if (status.setupRequired) return <AuthForm mode="setup" onDone={check} />;
-  if (!status.user) return <AuthForm mode="login" onDone={check} />;
-  return <>{children}</>;
+  if (!status.user) {
+    return signingUp ? (
+      <AuthForm key="signup" mode="signup" onDone={check} onSwitch={() => setSigningUp(false)} />
+    ) : (
+      <AuthForm key="login" mode="login" onDone={check} onSwitch={() => setSigningUp(true)} />
+    );
+  }
+  return <CurrentUserContext.Provider value={status.user}>{children}</CurrentUserContext.Provider>;
 }

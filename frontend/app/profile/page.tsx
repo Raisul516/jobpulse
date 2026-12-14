@@ -4,6 +4,7 @@
 // Nothing from the CV is used for matching until you press "Confirm profile".
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import CareerFields from "../components/CareerFields";
+import DeleteAccount from "../components/DeleteAccount";
 import { api, ApiError, apiFetch, FieldError } from "../lib/api";
 
 type Level = "PhD" | "Masters" | "Bachelor" | "Diploma" | "HSC" | "SSC";
@@ -383,6 +384,8 @@ export default function ProfilePage() {
           ) : null}
         </div>
       </form>
+
+      <DeleteAccount />
     </main>
   );
 }

@@ -23,7 +23,7 @@ test("the API is closed until you log in", async ({ request }) => {
   expect(status).toEqual({ setupRequired: true, user: null });
 });
 
-test("first visit: create the owner account", async () => {
+test("first visit: create the first account, which is the admin", async () => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Create your JobPulse account" })).toBeVisible();
 
@@ -37,10 +37,12 @@ test("first visit: create the owner account", async () => {
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: "Find jobs" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Frontend Developer" })).toBeVisible();
+  // the admin looks after the sources
+  await expect(page.getByRole("link", { name: "Sources" }).first()).toBeAttached();
 });
 
-test("sign-up is closed once the account exists", async ({ request }) => {
-  const response = await request.post("/api/auth/setup", { data: { email: "other@jobpulse.test", password: "another-password-123" } });
+test("the same email can't sign up twice", async ({ request }) => {
+  const response = await request.post("/api/auth/signup", { data: { email: EMAIL, password: "another-password-123" } });
   expect(response.status()).toBe(409);
 });
 
@@ -131,6 +133,46 @@ test("log out, wrong password, log back in", async () => {
   await expect(page.getByRole("heading", { name: "Find jobs" })).toBeVisible();
 
   // still the same account: the saved job is still there
+  await page.goto("/saved");
+  await expect(page.getByText("Python Developer Intern")).toBeVisible();
+});
+
+test("anyone can sign up; they get their own empty account and no admin pages", async ({ browser }) => {
+  const other = await browser.newPage(); // a different browser: no cookie from the admin
+  const otherPassword = randomBytes(12).toString("base64url");
+  await other.goto("/");
+  await expect(other.getByRole("heading", { name: "Log in to JobPulse" })).toBeVisible();
+  await other.getByRole("button", { name: "Create an account" }).click();
+  await other.getByLabel("Email").fill("someone@jobpulse.test");
+  await other.getByLabel("Password", { exact: true }).fill(otherPassword);
+  await other.getByLabel("Repeat password").fill(otherPassword);
+  await other.getByRole("button", { name: "Create account" }).click();
+
+  // the shared jobs are there
+  await expect(other.getByRole("heading", { name: "Find jobs" })).toBeVisible();
+  await expect(other.getByRole("link", { name: "Frontend Developer" })).toBeVisible();
+  // but not the admin's saved job, nor the admin pages
+  await other.goto("/saved");
+  await expect(other.getByRole("heading", { name: "Applications", level: 1 })).toBeVisible();
+  await expect(other.getByText("Python Developer Intern")).toHaveCount(0);
+  await expect(other.getByRole("link", { name: "Sources" })).toHaveCount(0);
+  expect((await other.request.get("/api/sources")).status()).toBe(403);
+  await other.goto("/sources");
+  await expect(other.getByText("Only the admin can manage job sources")).toBeVisible();
+
+  // delete the account: back to login, and the login no longer works
+  await other.goto("/profile");
+  await other.getByRole("button", { name: "Delete my account" }).click();
+  await other.getByLabel("Type your password to confirm").fill(otherPassword);
+  await other.getByRole("button", { name: "Delete for good" }).click();
+  await expect(other.getByRole("heading", { name: "Log in to JobPulse" })).toBeVisible();
+  await other.getByLabel("Email").fill("someone@jobpulse.test");
+  await other.getByLabel("Password").fill(otherPassword);
+  await other.getByRole("button", { name: "Log in" }).click();
+  await expect(other.getByText("Wrong email or password.")).toBeVisible();
+  await other.close();
+
+  // the admin's data is untouched
   await page.goto("/saved");
   await expect(page.getByText("Python Developer Intern")).toBeVisible();
 });

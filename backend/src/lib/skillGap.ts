@@ -117,7 +117,7 @@ export async function learningPlanFor(userId: number) {
   const cached = planCache.get(key);
   if (cached) return { ...cached, cached: true };
 
-  takeLlmCall();
+  takeLlmCall(userId);
   const result = await learningPlan(gaps, llmProfile, gap.jobsAnalyzed);
   if (planCache.size >= 50) planCache.delete(planCache.keys().next().value!);
   planCache.set(key, result);

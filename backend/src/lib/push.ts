@@ -4,7 +4,7 @@
 // service (Google for Chrome/Android, Mozilla for Firefox, Apple for Safari, Microsoft for Edge)
 // plus two keys. We encrypt a small message with those keys and POST it to the endpoint; the push
 // service delivers it to your device even when JobPulse isn't open.
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 // web-push v4 only has named exports (no default), so import the whole module
 import * as webpush from "web-push";
 import { db } from "../db/client";
@@ -57,8 +57,12 @@ export async function saveSubscription(
     .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: { userId, p256dh: sub.p256dh, auth: sub.auth, userAgent } });
 }
 
-export async function removeSubscription(endpoint: string): Promise<boolean> {
-  const rows = await db.delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, endpoint)).returning({ id: pushSubscriptions.id });
+// only your own devices
+export async function removeSubscription(userId: number, endpoint: string): Promise<boolean> {
+  const rows = await db
+    .delete(pushSubscriptions)
+    .where(and(eq(pushSubscriptions.userId, userId), eq(pushSubscriptions.endpoint, endpoint)))
+    .returning({ id: pushSubscriptions.id });
   return rows.length > 0;
 }
 

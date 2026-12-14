@@ -4,7 +4,7 @@
 //   DELETE /api/saved/:jobId                -> remove from saved
 import { Router } from "express";
 import { z } from "zod";
-import { currentUserId } from "../lib/currentUser";
+import { userIdOf } from "./auth";
 import { APPLICATION_STATUSES, findSavedJobs, JobNotFoundError, saveJob, unsaveJob } from "../lib/savedQueries";
 
 export const savedRouter = Router();
@@ -25,7 +25,7 @@ function parseJobId(value: string): number | null {
 }
 
 savedRouter.get("/", async (_req, res) => {
-  const saved = await findSavedJobs(await currentUserId());
+  const saved = await findSavedJobs(userIdOf(res));
   res.json({ saved, count: saved.length });
 });
 
@@ -45,7 +45,7 @@ savedRouter.put("/:jobId", async (req, res) => {
   }
 
   try {
-    const saved = await saveJob(await currentUserId(), jobId, parsed.data);
+    const saved = await saveJob(userIdOf(res), jobId, parsed.data);
     res.json({ saved });
   } catch (err) {
     if (err instanceof JobNotFoundError) {
@@ -62,7 +62,7 @@ savedRouter.delete("/:jobId", async (req, res) => {
     res.status(400).json({ error: "Invalid job id" });
     return;
   }
-  const removed = await unsaveJob(await currentUserId(), jobId);
+  const removed = await unsaveJob(userIdOf(res), jobId);
   if (!removed) {
     res.status(404).json({ error: "This job is not saved" });
     return;

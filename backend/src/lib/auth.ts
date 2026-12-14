@@ -1,7 +1,8 @@
 // Login for JobPulse.
 //
-// JobPulse is a personal app: ONE owner account. The first visit asks you to set an email and
-// password ("setup"); that account takes over the data that already exists. After that, sign-up is closed.
+// Anyone can create an account. Each account has its own CV, preferences, saved jobs and notifications;
+// the jobs themselves are shared. The FIRST account becomes the admin: it takes over the data that already
+// exists (the placeholder user from before there were accounts) and looks after sources and link imports.
 //
 // Passwords: hashed with scrypt (built into Node) and a random salt — never stored as typed.
 // Sessions: a random token in an HttpOnly cookie (JavaScript in the page can't read it);
@@ -54,9 +55,11 @@ export async function createSession(userId: number, userAgent: string | null): P
   return token;
 }
 
-export async function userForSession(token: string): Promise<{ id: number; email: string; name: string | null } | null> {
+export type SessionUser = { id: number; email: string; name: string | null; isAdmin: boolean };
+
+export async function userForSession(token: string): Promise<SessionUser | null> {
   const [row] = await db
-    .select({ sessionId: sessions.id, lastSeenAt: sessions.lastSeenAt, id: users.id, email: users.email, name: users.name })
+    .select({ sessionId: sessions.id, lastSeenAt: sessions.lastSeenAt, id: users.id, email: users.email, name: users.name, isAdmin: users.isAdmin })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .where(and(eq(sessions.tokenHash, sha256(token)), gt(sessions.expiresAt, sql`now()`)))
@@ -66,7 +69,7 @@ export async function userForSession(token: string): Promise<{ id: number; email
   if (Date.now() - row.lastSeenAt.getTime() > 3_600_000) {
     await db.update(sessions).set({ lastSeenAt: new Date() }).where(eq(sessions.id, row.sessionId));
   }
-  return { id: row.id, email: row.email, name: row.name };
+  return { id: row.id, email: row.email, name: row.name, isAdmin: row.isAdmin };
 }
 
 export async function deleteSession(token: string): Promise<void> {
@@ -77,7 +80,7 @@ export async function deleteExpiredSessions(): Promise<void> {
   await db.delete(sessions).where(lt(sessions.expiresAt, sql`now()`));
 }
 
-// ---------- owner account ----------
+// ---------- accounts ----------
 
 export class AuthError extends Error {
   constructor(message: string, public status = 400) {
@@ -85,23 +88,37 @@ export class AuthError extends Error {
   }
 }
 
-// true until the owner has set a password
+// true until the first account (the admin) exists
 export async function setupRequired(): Promise<boolean> {
   const [owner] = await db.select({ id: users.id }).from(users).where(isNotNull(users.passwordHash)).limit(1);
   return !owner;
 }
 
-// First run: give the existing local user (who owns all the data) an email and password.
-export async function setupOwner(email: string, password: string, name: string | null): Promise<number> {
-  if (!(await setupRequired())) throw new AuthError("An account already exists. Please log in.", 409);
-  const userId = await currentUserId();
-  const [taken] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
-  if (taken && taken.id !== userId) throw new AuthError("This email is already used.", 409);
-  await db
-    .update(users)
-    .set({ email, name, passwordHash: await hashPassword(password) })
-    .where(eq(users.id, userId));
-  return userId;
+const EMAIL_TAKEN = "This email is already used. Log in instead.";
+
+// The first account takes over the placeholder user (who owns the data made before there were accounts)
+// and becomes the admin; every later one is a new, empty user.
+export async function createAccount(email: string, password: string, name: string | null): Promise<number> {
+  const passwordHash = await hashPassword(password);
+  if (await setupRequired()) {
+    const userId = await currentUserId();
+    const [taken] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
+    if (taken && taken.id !== userId) throw new AuthError(EMAIL_TAKEN, 409);
+    await db.update(users).set({ email, name, passwordHash, isAdmin: true }).where(eq(users.id, userId));
+    return userId;
+  }
+  const [created] = await db.insert(users).values({ email, name, passwordHash }).onConflictDoNothing().returning({ id: users.id });
+  if (!created) throw new AuthError(EMAIL_TAKEN, 409);
+  return created.id;
+}
+
+// Deletes the account and everything that is only theirs (CV, preferences, saved jobs, devices, sessions:
+// the database removes those with the user). Asks for the password again, so a forgotten open browser isn't enough.
+export async function deleteAccount(userId: number, password: string): Promise<void> {
+  const [user] = await db.select({ passwordHash: users.passwordHash, isAdmin: users.isAdmin }).from(users).where(eq(users.id, userId));
+  if (!user?.passwordHash || !(await verifyPassword(password, user.passwordHash))) throw new AuthError("Wrong password.", 401);
+  if (user.isAdmin) throw new AuthError("The admin account can't be deleted: it looks after the job sources.", 409);
+  await db.delete(users).where(eq(users.id, userId));
 }
 
 export async function checkLogin(email: string, password: string): Promise<number | null> {
@@ -126,6 +143,31 @@ function minutesBlocked(key: string, max: number): number {
   const entry = failures.get(key);
   if (!entry || entry.resetAt < Date.now()) return 0;
   return entry.count >= max ? Math.ceil((entry.resetAt - Date.now()) / 60_000) : 0;
+}
+
+// ---------- sign-up limits ----------
+// Max 5 new accounts per address per hour, and 50 per hour from everyone (in memory), so a script can't fill
+// the free database with fake accounts.
+const SIGNUP_WINDOW_MS = 60 * 60 * 1000;
+const MAX_SIGNUPS = 5;
+const MAX_TOTAL_SIGNUPS = 50;
+const signups = new Map<string, { count: number; resetAt: number }>();
+
+export function signupBlocked(ip: string): number {
+  const wait = (key: string, max: number) => {
+    const entry = signups.get(key);
+    if (!entry || entry.resetAt < Date.now() || entry.count < max) return 0;
+    return Math.ceil((entry.resetAt - Date.now()) / 60_000);
+  };
+  return Math.max(wait(ip, MAX_SIGNUPS), wait(TOTAL, MAX_TOTAL_SIGNUPS));
+}
+
+export function recordSignup(ip: string): void {
+  for (const key of [ip, TOTAL]) {
+    const entry = signups.get(key);
+    if (!entry || entry.resetAt < Date.now()) signups.set(key, { count: 1, resetAt: Date.now() + SIGNUP_WINDOW_MS });
+    else entry.count++;
+  }
 }
 
 export function loginBlocked(ip: string): number {
